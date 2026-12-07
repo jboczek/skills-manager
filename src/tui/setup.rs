@@ -60,10 +60,27 @@ pub(super) fn save_config(
     config: &Config,
 ) -> anyhow::Result<()> {
     config.resolve_global_context()?;
-    let contents = config.to_toml()?;
+    #[derive(serde::Serialize)]
+    struct SetupConfig<'a> {
+        skills: &'a crate::config::SkillsConfig,
+        agents: std::collections::BTreeMap<&'a str, EnabledAgent>,
+    }
+    #[derive(serde::Serialize)]
+    struct EnabledAgent {
+        enabled: bool,
+    }
+    let contents = toml::to_string_pretty(&SetupConfig {
+        skills: &config.skills,
+        agents: config
+            .agents
+            .iter()
+            .filter(|(_, agent)| agent.enabled)
+            .map(|(id, _)| (id.as_str(), EnabledAgent { enabled: true }))
+            .collect(),
+    })?;
 
     match file_state {
-        ConfigFileState::Missing => match config.write_new(path)? {
+        ConfigFileState::Missing => match Config::write_new_contents(path, &contents)? {
             WriteOutcome::Created => Ok(()),
             WriteOutcome::AlreadyExists => {
                 bail!("a config file appeared while setup was open; it was left unchanged")
@@ -141,6 +158,8 @@ pub(super) struct SetupForm {
     step: SetupStep,
     central_dir: String,
     scan_parent_dirs: String,
+    central_cursor: usize,
+    scan_cursor: usize,
     enabled_agents: Vec<bool>,
     selected_agent: usize,
     agent_scroll: usize,
@@ -153,6 +172,8 @@ impl SetupForm {
             step: SetupStep::ImportedSkillsFolder,
             central_dir: DEFAULT_SKILLS_CENTRAL_DIR.to_string(),
             scan_parent_dirs: String::new(),
+            central_cursor: DEFAULT_SKILLS_CENTRAL_DIR.len(),
+            scan_cursor: 0,
             enabled_agents: vec![false; AGENT_CATALOG.len()],
             selected_agent: 0,
             agent_scroll: 0,
@@ -190,20 +211,42 @@ impl SetupForm {
                 Ok(_) => return SetupAction::Finish,
                 Err(error) => self.error = Some(error.to_string()),
             },
-            (SetupStep::ImportedSkillsFolder, KeyCode::Backspace) => {
-                self.central_dir.pop();
-                self.error = None;
-            }
-            (SetupStep::ExtraFolders, KeyCode::Backspace) => {
-                self.scan_parent_dirs.pop();
-                self.error = None;
-            }
-            (SetupStep::ImportedSkillsFolder, KeyCode::Char(character)) => {
-                self.central_dir.push(character);
-                self.error = None;
-            }
-            (SetupStep::ExtraFolders, KeyCode::Char(character)) => {
-                self.scan_parent_dirs.push(character);
+            (SetupStep::ImportedSkillsFolder | SetupStep::ExtraFolders, code) => {
+                let (input, cursor) = if self.step == SetupStep::ImportedSkillsFolder {
+                    (&mut self.central_dir, &mut self.central_cursor)
+                } else {
+                    (&mut self.scan_parent_dirs, &mut self.scan_cursor)
+                };
+                match code {
+                    KeyCode::Left => {
+                        *cursor = input[..*cursor].char_indices().last().map_or(0, |(i, _)| i)
+                    }
+                    KeyCode::Right => {
+                        if let Some(ch) = input[*cursor..].chars().next() {
+                            *cursor += ch.len_utf8();
+                        }
+                    }
+                    KeyCode::Home => *cursor = 0,
+                    KeyCode::End => *cursor = input.len(),
+                    KeyCode::Backspace if *cursor > 0 => {
+                        let previous = input[..*cursor].char_indices().last().unwrap().0;
+                        input.drain(previous..*cursor);
+                        *cursor = previous;
+                    }
+                    KeyCode::Delete if *cursor < input.len() => {
+                        let end = *cursor + input[*cursor..].chars().next().unwrap().len_utf8();
+                        input.drain(*cursor..end);
+                    }
+                    KeyCode::Char(ch)
+                        if !key
+                            .modifiers
+                            .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT) =>
+                    {
+                        input.insert(*cursor, ch);
+                        *cursor += ch.len_utf8();
+                    }
+                    _ => {}
+                }
                 self.error = None;
             }
             (SetupStep::Agents, KeyCode::Up) => {
@@ -377,7 +420,7 @@ impl SetupForm {
                     "This folder holds the skill repositories you choose to import.",
                     Theme::muted(),
                 ),
-                self.input_line(&self.central_dir, width),
+                self.input_line(&self.central_dir, self.central_cursor, width),
             ],
             SetupStep::ExtraFolders => vec![
                 Line::styled(
@@ -396,7 +439,7 @@ impl SetupForm {
                     "Your imported skills folder and enabled agent folders are still scanned.",
                     Theme::muted(),
                 ),
-                self.input_line(&self.scan_parent_dirs, width),
+                self.input_line(&self.scan_parent_dirs, self.scan_cursor, width),
             ],
             SetupStep::Agents => {
                 let full = self.agent_header_lines(width, false);
@@ -467,11 +510,26 @@ impl SetupForm {
         lines
     }
 
-    fn input_line(&self, input: &str, width: u16) -> Line<'static> {
+    fn input_line(&self, input: &str, cursor: usize, width: u16) -> Line<'static> {
+        let before = visible_input_tail(&input[..cursor], width);
+        let mut after = input[cursor..].chars();
+        let under_cursor = after.next();
+        let remaining = (width as usize).saturating_sub(3 + before.chars().count());
         Line::from(vec![
             Span::styled("> ", Theme::accent2()),
-            Span::styled(visible_input_tail(input, width), Theme::default_style()),
-            Span::styled("▏", Theme::accent()),
+            Span::styled(before, Theme::default_style()),
+            Span::styled(
+                under_cursor.map_or_else(|| "▏".to_string(), |ch| ch.to_string()),
+                if under_cursor.is_some() {
+                    Theme::selected()
+                } else {
+                    Theme::accent()
+                },
+            ),
+            Span::styled(
+                after.take(remaining).collect::<String>(),
+                Theme::default_style(),
+            ),
         ])
     }
 
@@ -739,6 +797,41 @@ mod tests {
     }
 
     #[test]
+    fn path_fields_support_editing_at_the_cursor() {
+        let mut form = SetupForm::new();
+        press(&mut form, KeyCode::Left);
+        press(&mut form, KeyCode::Char('é'));
+        press(&mut form, KeyCode::Delete);
+        assert_eq!(form.central_dir, "~/skillé");
+        press(&mut form, KeyCode::Enter);
+        type_text(&mut form, "~/gит");
+        press(&mut form, KeyCode::Left);
+        press(&mut form, KeyCode::Left);
+        press(&mut form, KeyCode::Backspace);
+        press(&mut form, KeyCode::Char('x'));
+        assert_eq!(form.scan_parent_dirs, "~/xит");
+        press(&mut form, KeyCode::BackTab);
+        press(&mut form, KeyCode::Right);
+        press(&mut form, KeyCode::Char('!'));
+        assert_eq!(form.central_dir, "~/skillé!");
+    }
+
+    #[test]
+    fn cursor_does_not_insert_a_gap_in_the_displayed_path() {
+        let mut form = SetupForm::new();
+        press(&mut form, KeyCode::Left);
+        let line = form.input_line(&form.central_dir, form.central_cursor, 80);
+        let text: String = line
+            .spans
+            .iter()
+            .map(|span| span.content.as_ref())
+            .collect();
+        assert_eq!(text, "> ~/skills");
+        assert_eq!(line.spans[2].content, "s");
+        assert_eq!(line.spans[2].style, super::Theme::selected());
+    }
+
+    #[test]
     fn repeat_events_are_applied_and_release_events_are_ignored() {
         let mut form = SetupForm::new();
         enter_agents(&mut form);
@@ -776,6 +869,26 @@ mod tests {
         save_config(&path, &ConfigFileState::Missing, &expected).unwrap();
         let saved_toml = fs::read_to_string(&path).unwrap();
         assert!(saved_toml.contains("additional_scan_dirs = []"));
+        assert_eq!(Config::load_from(&path).unwrap(), expected);
+    }
+
+    #[test]
+    fn setup_saves_only_enabled_agents_with_default_details() {
+        let temp = TempDir::new().unwrap();
+        let path = temp.path().join("config.toml");
+        let mut form = SetupForm::new();
+        enter_agents(&mut form);
+        press(&mut form, KeyCode::Down);
+        press(&mut form, KeyCode::Down);
+        press(&mut form, KeyCode::Char(' '));
+        let expected = form.config().unwrap();
+        save_config(&path, &ConfigFileState::Missing, &expected).unwrap();
+        let saved = fs::read_to_string(&path).unwrap();
+        let value: toml::Value = toml::from_str(&saved).unwrap();
+        let agents = value["agents"].as_table().unwrap();
+        assert_eq!(agents.len(), 1);
+        assert_eq!(agents["copilot"].as_table().unwrap().len(), 1);
+        assert_eq!(agents["copilot"]["enabled"].as_bool(), Some(true));
         assert_eq!(Config::load_from(&path).unwrap(), expected);
     }
 

@@ -45,3 +45,6 @@ Before implementation, make a plan and add it to temp file named after the PRD `
 - Avoid large, monolithic commits. Instead, break your work into smaller, logical commits that are easier to review and understand.
 - Never commit files you did not create or change. Always run `git diff --cached --stat` before committing to verify only intended files are staged.
 - Never commit files under `docs/temp/` or `docs/preview/` — these are ignored by `.gitignore` and must stay local only.
+25. Generated configuration must show every enabled agent, including agents enabled by default, using minimal agent entries.
+26. First-run setup must omit unchecked agents, including default-enabled agents, and they must remain disabled after reload.
+27. Render the setup input cursor without inserting a gap into the displayed value.

@@ -4,7 +4,9 @@ Skills Manager keeps built-in settings in code and treats the TOML file as
 sparse overrides. A missing field inherits its current default. A field that
 is present replaces that value; lists replace the whole default list instead
 of appending to it. Loading a config does not migrate or rewrite the saved
-file.
+file. When an `[agents]` section is present, omitted agents are disabled;
+without that section, the catalog enablement defaults apply. Existing partial
+agent configurations must list each agent they want enabled.
 
 `skills-manager config show` prints the saved TOML exactly as stored, or a
 `config init` hint if no file exists. `config show --user` retains the same
@@ -24,8 +26,9 @@ from the shared harness catalog. The repository-folder list may be empty; in
 that case the app still scans the imported-skills folder and enabled agent
 folders.
 
-Save / Finish writes the chosen paths and the enabled state of every catalog
-agent. Cancelling with `Esc` or `Ctrl-C` does not save. Existing non-empty
+Save / Finish writes the chosen paths and only selected agents, each with
+`enabled = true`. Agent details use catalog defaults. Path inputs support cursor
+movement and editing. Cancelling with `Esc` or `Ctrl-C` does not save. Existing non-empty
 configs continue through normal config loading, including parse errors; CLI
 commands and non-interactive launches do not show this setup.
 
@@ -73,7 +76,7 @@ omits them.
 ## Examples
 
 This partial config disables Codex and removes its shared `.agents` target;
-all omitted Codex fields and every other built-in inherit current defaults:
+omitted Codex fields inherit current defaults, and other agents are disabled:
 
 ```toml
 [agents.codex]
