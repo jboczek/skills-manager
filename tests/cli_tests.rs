@@ -54,12 +54,12 @@ fn assert_minimal_starter_config(contents: &str) {
         .expect("starter has skills settings");
     assert_eq!(skills.len(), 2, "unexpected skills fields: {skills}");
     assert_eq!(
-        skills.get("central_dir").and_then(toml::Value::as_str),
+        skills.get("import_dir").and_then(toml::Value::as_str),
         Some("~/skills")
     );
     assert_eq!(
         skills
-            .get("scan_parent_dirs")
+            .get("additional_scan_dirs")
             .and_then(toml::Value::as_array)
             .map(Vec::len),
         Some(0)
@@ -417,7 +417,7 @@ fn config_show_effective_view_resolves_partial_overrides() {
     let path = home.path().join("isolated-config.toml");
     fs::write(
         &path,
-        "[agents.codex]\nenabled = false\nshared_target_ids = []\n",
+        "[agents.codex]\nenabled = false\nshared_skills_dir_ids = []\n",
     )
     .unwrap();
 
@@ -820,16 +820,16 @@ fn config_show_normalizes_legacy_project_dirs_silently() {
         &config_path,
         r#"
 [skills]
-central_dir = "~/skills"
-scan_parent_dirs = []
+import_dir = "~/skills"
+additional_scan_dirs = []
 max_scan_depth = 10
 
 [agents.claude]
 display_name = "Claude"
-global_dir = "~/.claude/skills"
+agent_skills_dir = "~/.claude/skills"
 project_dir = ".claude/skills"
 enabled = true
-shared_target_ids = []
+shared_skills_dir_ids = []
 
 [shared_targets]
 
@@ -859,8 +859,8 @@ fn doctor_omits_ignored_legacy_project_dir_warnings() {
     let mut config = skills_manager::config::Config::default_config();
     config.skills.central_dir = home.path().join("skills").to_string_lossy().into_owned();
     let toml = config.to_toml().unwrap().replace(
-        "global_dir = \"~/.claude/skills\"",
-        "global_dir = \"~/.claude/skills\"\nproject_dir = \".claude/skills\"",
+        "agent_skills_dir = \"~/.claude/skills\"",
+        "agent_skills_dir = \"~/.claude/skills\"\nproject_dir = \".claude/skills\"",
     );
     let config_path = config_path_for_home(&home);
     fs::create_dir_all(config_path.parent().unwrap()).unwrap();
@@ -1096,7 +1096,7 @@ fn skills_manager_scan_rejects_relative_source_before_discovery() {
 
     assert!(!output.status.success());
     let stderr = String::from_utf8(output.stderr).unwrap();
-    assert!(stderr.contains("skills.central_dir"), "{stderr}");
+    assert!(stderr.contains("skills.import_dir"), "{stderr}");
     assert!(stderr.contains("relative-source"), "{stderr}");
 }
 
@@ -1123,7 +1123,10 @@ fn skills_manager_import_rejects_relative_global_target_before_planning() {
     assert!(!output.status.success());
     assert!(output.stdout.is_empty());
     let stderr = String::from_utf8(output.stderr).unwrap();
-    assert!(stderr.contains("agents.claude.global_dir"), "{stderr}");
+    assert!(
+        stderr.contains("agents.claude.agent_skills_dir"),
+        "{stderr}"
+    );
     assert!(stderr.contains("relative-agent"), "{stderr}");
 }
 

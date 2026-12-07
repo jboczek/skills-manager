@@ -228,8 +228,8 @@ before applying filesystem changes.
 
 The active configuration contains three small pieces:
 
-- `skills.central_dir`: the primary source directory scanned first.
-- `skills.scan_parent_dirs`: additional parent directories to scan.
+- `skills.import_dir`: the primary source directory scanned first.
+- `skills.additional_scan_dirs`: additional parent directories to scan.
 - `skills.max_scan_depth`: the bounded recursive scan depth, defaulting to
   `10`.
 

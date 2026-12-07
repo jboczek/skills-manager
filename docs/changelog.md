@@ -4,6 +4,7 @@
 
 | Time | Change | Docs |
 |---|---|---|
+| 2026-12-07 12:00 | Renamed configuration properties and the built-in shared directory ID. | `features/configuration.md` |
 | 2026-12-07 11:49 | Removed the PRD directory and obsolete roadmap links. | `roadmap.md`, `AGENTS.md` |
 | 2026-12-07 09:57 | Made TUI `/config` open the saved file through the shared launcher and restore the active screen. | `README.md`, `features/configuration.md`, `features/assistant-style-tui-shell.md`, `prds/v2/prd-016-config-edit.md` |
 
