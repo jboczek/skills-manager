@@ -236,6 +236,17 @@ Make Skills Manager independent of the launch directory and reduce manual source
 - **Validation signal:** Tests verify launch priority, editor fallback and argv, unchanged invalid TOML, and no launch or write for missing files or directory targets.
 - **Status:** Done.
 
+### 017 - First-run setup
+
+- **Type:** UX
+- **Outcome:** First-time interactive users can configure imported-skill storage, optional repository scans, and enabled harnesses before inventory loads.
+- **Description:** Add a three-step setup for missing or whitespace-only config, including an empty config created by `config init --force`, using the shared harness catalog and saving only after explicit completion.
+- **Why now:** The expanded catalog and sparse config are ready, but new users still need to create and edit TOML before the TUI is useful.
+- **PRD candidate:** Yes. PRD: [`docs/prds/v2/prd-017-first-run-setup.md`](prds/v2/prd-017-first-run-setup.md)
+- **Dependencies:** PRD-014 (harness catalog), PRD-015 (config defaults).
+- **Validation signal:** First interactive launch collects valid paths and one or more harnesses; cancel leaves config untouched; later launch loads the saved config normally.
+- **Status:** Done.
+
 ### Version Validation
 
 V2 works if users can launch Skills Manager from anywhere, import remote sources without manual cloning, and migrate older installs without losing confidence in what will change.
@@ -327,6 +338,7 @@ V3 works if Skills Manager becomes the trusted local place to curate, audit, and
 | 014 | Repository health and update awareness | V3 | `docs/prds/014-repository-health-and-update-awareness.md` | Low | Parking lot | 009 |
 | 015 | Sparse config overrides and reset | V2 | [`docs/prds/v2/prd-015-config-overrides.md`](prds/v2/prd-015-config-overrides.md) | Medium | Done | 002, PRD-014 (harness catalog) |
 | 016 | CLI config editing | V2 | [`docs/prds/v2/prd-016-config-edit.md`](prds/v2/prd-016-config-edit.md) | Medium | Done | 002, 015 |
+| 017 | First-run setup | V2 | [`docs/prds/v2/prd-017-first-run-setup.md`](prds/v2/prd-017-first-run-setup.md) | Medium | Done | PRD-014, PRD-015 |
 
 ## V2 Decisions
 
@@ -341,6 +353,7 @@ V3 works if Skills Manager becomes the trusted local place to curate, audit, and
 - 2026-11-14: Completed the PRD-014 Harness Catalog follow-up: 27 built-in harnesses, dynamic CLI/TUI columns, fixed project-local discovery, and source-linked locations. This is separate from V3 roadmap item 014, Repository health and update awareness. See the [PRD](prds/v2/prd-014-harness-catalog.md) and [catalog](features/harness-catalog.md).
 - 2026-11-15: Completed PRD-015 sparse config overrides, saved/effective/default views, and explicit minimal-config reset. See the [PRD](prds/v2/prd-015-config-overrides.md) and [configuration reference](features/configuration.md).
 - 2026-11-15: Completed PRD-016 CLI config editing with OS file-association priority, platform-aware editor fallback, and safe path handling. See the [PRD](prds/v2/prd-016-config-edit.md) and [configuration reference](features/configuration.md).
+- 2026-11-15: Added PRD-017 first-run setup for imported skills, optional repository scans, and catalog harness selection. See the [PRD](prds/v2/prd-017-first-run-setup.md) and [configuration reference](features/configuration.md).
 - 2026-11-02: Completed the PRD-009 follow-up implementation and functional verification. Independent review passed; Docker screenshots remain unavailable, so overall verification is Inconclusive for visual evidence.
 - 2026-07-12: Completed PRD-007 v4: unified the TUI list and source discovery views, added three filter states, preserved safe import/remove boundaries, and removed interactive `/scan`.
 - 2026-06-13: Completed PRD-009 managed Git source import with preview, temporary clone validation, strict origin-aware reuse, CLI/TUI selection, and staged exposure delegation.

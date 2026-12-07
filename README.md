@@ -51,8 +51,11 @@ exact filesystem plan before a mutation is applied.
 ## TUI at a glance
 
 Run `skills-manager` without a subcommand to open the full-screen assistant
-interface. The prompt, status feed, grouped inventory, and keyboard hints stay
-in one place, so the common workflow never leaves the terminal.
+interface. On the first interactive launch, a short setup asks where to keep
+Internet-imported skills, which repository folders to scan, and which agent
+applications to enable. The prompt, status feed, grouped inventory, and
+keyboard hints stay in one place, so the common workflow never leaves the
+terminal.
 
 <p align="center">
   <img src="docs/assets/skills-manager-home.png" width="960" alt="Skills Manager assistant home screen with command suggestions">
@@ -102,22 +105,25 @@ Requirements: Rust stable and an interactive terminal.
 git clone https://github.com/jboczek/skills-manager.git
 cd skills-manager
 
-# Generate the default config once.
-cargo run -- config init
-
-# Open the assistant-style TUI.
+# First interactive launch opens the guided setup when config is missing.
 cargo run
 ```
 
-The starter contains only `[skills]` with `central_dir = "~/skills"` and an
-empty `scan_parent_dirs`, plus `[agents.claude]` and `[agents.codex]` with
-`enabled = true`. Other harness settings come from the bundled catalog and are
-inherited when omitted. Claude and Codex are enabled by default; the other
-built-ins start disabled. Edit the TOML to enable additional harnesses or
-change their target paths, then launch the TUI again. See the
+The setup defaults the imported-skills folder to `~/skills`. Repository folders
+are optional; leaving them blank skips that extra scan while the app still
+checks the imported-skills folder and enabled agent folders. Choose one or more
+of the bundled harnesses, then press Enter to Save / Finish. `Esc` or `Ctrl-C`
+cancels without saving. Existing non-empty configs continue to load normally.
+
+For a CLI-only starter, `skills-manager config init` writes `[skills]` with
+`central_dir = "~/skills"` and an empty `scan_parent_dirs`, plus
+`[agents.claude]` and `[agents.codex]` with `enabled = true`. Other harness
+settings come from the bundled catalog and are inherited when omitted. Edit
+the TOML to change saved values, then launch the TUI again. See the
 [configuration property reference](docs/features/configuration.md) for
 overrides and the [harness catalog](docs/features/harness-catalog.md) for
-supported locations and their sources.
+supported locations and their sources. `config init --force` clears the
+selected config to an empty file so the next interactive launch opens setup.
 
 For a release build:
 
@@ -135,7 +141,7 @@ Press `/` from an empty prompt. The palette provides:
 ```text
 /list                         Browse exposed and discovered skills
 /import_repo [URL]            Add a managed Git source from a URL
-/config                       Show the resolved config and TOML
+/config                       Open the saved config
 /help                         Show commands and keybindings
 /update                       Install the latest Homebrew version and restart
 /quit                         Exit Skills Manager
@@ -237,8 +243,9 @@ not migrated or rewritten. `config show` prints saved TOML exactly as stored;
 validates and prints resolved settings, using code defaults without creating a
 file when none exists; `--defaults` prints bundled defaults. Plain show and
 `--user` print a `config init` hint when no file exists. Plain `config init`
-preserves an existing file; `config init --force` resets it to the exact
-minimal starter and discards its previous contents. See the
+preserves an existing file; `config init --force` clears it so the next
+interactive launch opens first-run setup, discarding its previous contents.
+See the
 [configuration property reference](docs/features/configuration.md) for every
 override and default, and the [harness catalog](docs/features/harness-catalog.md)
 for supported paths and sources.
@@ -247,6 +254,8 @@ for supported paths and sources.
 tries non-empty `VISUAL` and `EDITOR` commands if that launch fails. It opens
 the saved file directly, including invalid TOML. Missing files show a
 `config init` hint; `config --config PATH edit` edits the specified file.
+The TUI `/config` command uses the same opener and restores the terminal before
+returning to the current screen.
 
 ## Development
 
