@@ -14,6 +14,21 @@ a saved file, it prints code defaults without creating a file.
 `config show --defaults` prints current bundled defaults whether or not a
 config file exists. These view flags are mutually exclusive.
 
+## First interactive launch
+
+If the saved config is missing or contains only whitespace, launching the TUI
+interactively opens a three-step setup before the first inventory scan. It asks
+for the folder for Internet-imported skills (default `~/skills`), optional
+folders containing repositories, and one or more enabled agent applications
+from the shared harness catalog. The repository-folder list may be empty; in
+that case the app still scans the imported-skills folder and enabled agent
+folders.
+
+Save / Finish writes the chosen paths and the enabled state of every catalog
+agent. Cancelling with `Esc` or `Ctrl-C` does not save. Existing non-empty
+configs continue through normal config loading, including parse errors; CLI
+commands and non-interactive launches do not show this setup.
+
 ## Editing the saved file
 
 `skills-manager config edit` opens the saved TOML file directly, without
@@ -30,6 +45,9 @@ waits for configured editor processes while preserving their terminal stdio.
 file reports the `config init` command and does not create the file; a
 directory path is rejected. If the OS association and every configured editor
 fail, the error reports those failures and suggests `VISUAL` or `EDITOR`.
+The TUI `/config` command uses this same opener. It suspends terminal modes
+while the editor runs, then redraws the existing screen; opener errors appear
+in the TUI after terminal restoration.
 
 ## Override properties
 
@@ -81,8 +99,8 @@ shared_target_ids = []
 contains only `claude` and `codex`, each with only `enabled = true`. Its
 comments link here. Plain init does not change an existing file's bytes.
 
-`skills-manager config init --force` replaces the file immediately with that
-starter. This discards all saved overrides, custom agents, custom shared
-targets, and extra source roots. There is no automatic migration, backup, or
-confirmation prompt; use `config show --user` to inspect saved TOML before an
-intentional reset.
+`skills-manager config init --force` creates or truncates the selected file to
+empty. The next interactive launch then opens first-run setup. This discards
+all saved overrides, custom agents, custom shared targets, and extra source
+roots. There is no automatic migration, backup, or confirmation prompt; use
+`config show --user` to inspect saved TOML before an intentional reset.

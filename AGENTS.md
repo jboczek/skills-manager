@@ -31,7 +31,9 @@
 
 21. When using Herdr, include the user's explicitly requested session on every command; do not rely on the active-session default.
 
-22. Keep CLI `config show` concise by default: print saved TOML exactly as stored, or the init hint when no file exists. `--user` is the same saved-TOML view; `--effective` alone prints validated resolved settings; `--defaults` prints bundled defaults; these view flags are mutually exclusive. The generated starter must contain exactly `[skills]` with `central_dir` and `scan_parent_dirs = []`, plus `[agents.claude]` and `[agents.codex]`, each with only `enabled = true`. Plain init preserves existing bytes and force init writes exactly this starter. This rule does not change the TUI's effective config view.
+22. Keep CLI `config show` concise by default: print saved TOML exactly as stored, or the init hint when no file exists. `--user` is the same saved-TOML view; `--effective` alone prints validated resolved settings; `--defaults` prints bundled defaults; these view flags are mutually exclusive. The generated starter must contain exactly `[skills]` with `central_dir` and `scan_parent_dirs = []`, plus `[agents.claude]` and `[agents.codex]`, each with only `enabled = true`. Plain init writes this starter only when no file exists and preserves existing bytes. This rule does not change the TUI's effective config view.
+23. `config init --force` creates or truncates the selected config to an empty file so the next interactive launch opens first-run setup. Cover force behavior with temporary config paths; never run it against a real user config.
+24. When the user explicitly requests work in an existing worktree, use that worktree and do not create or switch branches or worktrees, even if default isolation or feature-branch guidance suggests otherwise.
 
 
 

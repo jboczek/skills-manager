@@ -1065,6 +1065,28 @@ mod tests {
     }
 
     #[test]
+    fn config_slash_command_queues_edit_without_changing_list_state() {
+        let mut app = test_app();
+        app.inventory = vec![inventory_row("one")];
+        app.enter_list_mode();
+        app.list_table.move_right(3);
+        app.list_table.move_right(3);
+        let selected = app.list_table.selected_index();
+        assert!(selected.is_some());
+
+        handle_key(&mut app, key(KeyCode::Char('/'))).expect("open command menu");
+        for character in "config".chars() {
+            handle_key(&mut app, key(KeyCode::Char(character))).expect("type command");
+        }
+        handle_key(&mut app, key(KeyCode::Enter)).expect("submit command");
+
+        assert!(app.pending_config_edit);
+        assert_eq!(app.mode, Mode::List);
+        assert_eq!(app.list_table.selected_index(), selected);
+        assert!(app.input.is_empty());
+    }
+
+    #[test]
     fn up_and_down_move_command_suggestion_selection() {
         let mut app = test_app();
         app.input = "/".to_string();

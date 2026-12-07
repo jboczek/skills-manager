@@ -33,11 +33,14 @@ while preserving its contents and path semantics.
 - Use `shell-words` on non-Windows systems and `windows-args` on Windows.
 - Resolve relative edit paths with `std::path::absolute`, without canonicalizing
   symlinks. Append the path separately to the editor argv.
-- Keep this feature in the CLI; do not add TUI editing or an application editor
-  setting.
+- Keep the CLI edit command as the shared launcher; the TUI `/config` command
+  reuses it without adding an application editor setting.
 
 ## Progress notes
 
+- 2026-12-07: TUI `/config` now opens the saved file through the shared CLI
+  launcher, suspends terminal modes while it runs, and returns to the current
+  screen with opener failures shown in the TUI.
 - 2026-11-15: The test-first RED attempt failed to compile because the new
   `edit_config_with` behavior did not exist yet. Focused GREEN passed all nine
   config unit tests, the CLI parser

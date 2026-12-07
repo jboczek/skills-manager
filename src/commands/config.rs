@@ -22,17 +22,7 @@ pub fn run(args: ConfigArgs) -> Result<()> {
             WriteOutcome::Replaced => println!("Reset config: {}", path.display()),
         },
         ConfigSubcommand::Path => println!("{}", path.display()),
-        ConfigSubcommand::Edit => {
-            let visual = std::env::var_os("VISUAL");
-            let editor = std::env::var_os("EDITOR");
-            edit_config_with(
-                &path,
-                open_associated,
-                launch_editor,
-                visual.as_deref(),
-                editor.as_deref(),
-            )?;
-        }
+        ConfigSubcommand::Edit => open_saved_config(&path)?,
         ConfigSubcommand::Show {
             effective,
             defaults,
@@ -68,6 +58,18 @@ pub fn run(args: ConfigArgs) -> Result<()> {
         }
     }
     Ok(())
+}
+
+pub fn open_saved_config(path: &Path) -> Result<()> {
+    let visual = std::env::var_os("VISUAL");
+    let editor = std::env::var_os("EDITOR");
+    edit_config_with(
+        path,
+        open_associated,
+        launch_editor,
+        visual.as_deref(),
+        editor.as_deref(),
+    )
 }
 
 fn edit_config_with(

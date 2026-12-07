@@ -1,9 +1,22 @@
 # Changelog
 
+## 2026-12-07
+
+| Time | Change | Docs |
+|---|---|---|
+| 2026-12-07 09:57 | Made TUI `/config` open the saved file through the shared launcher and restore the active screen. | `README.md`, `features/configuration.md`, `features/assistant-style-tui-shell.md`, `prds/v2/prd-016-config-edit.md` |
+
+## 2026-11-16
+
+| Time | Change | Docs |
+|---|---|---|
+| 2026-11-16 08:57 | Made `config init --force` clear the config so interactive launch returns to first-run setup. | `README.md`, `features/configuration.md`, `prds/v2/prd-017-first-run-setup.md`, `roadmap.md` |
+
 ## 2026-11-15
 
 | Time | Change | Docs |
 |---|---|---|
+| 2026-11-15 21:02 | Added three-step first-run setup before the initial inventory scan, with safe cancel and catalog-based harness selection. | `README.md`, `features/configuration.md`, `features/assistant-style-tui-shell.md`, `prds/v2/prd-017-first-run-setup.md`, `roadmap.md` |
 | 2026-11-15 12:43 | Added `config edit` with OS association priority, platform-aware editor fallback, and opaque absolute config-path arguments. | `README.md`, `features/configuration.md`, `features/human-readable-cli-workflow.md`, `prds/v2/prd-016-config-edit.md`, `roadmap.md` |
 | 2026-11-15 12:22 | Clarified concise saved, effective, and defaults config views; completed the exact minimal starter shape. | `README.md`, `features/configuration.md`, `features/human-readable-cli-workflow.md`, `features/assistant-style-tui-shell.md`, `prds/v2/prd-015-config-overrides.md`, `roadmap.md` |
 | 2026-11-15 00:45 | Superseded: temporarily made plain `config show` print code defaults when no file exists. | `README.md`, `features/configuration.md`, `features/human-readable-cli-workflow.md`, `prds/v2/prd-015-config-overrides.md` |

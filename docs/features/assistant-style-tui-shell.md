@@ -1,6 +1,6 @@
 # Assistant-style TUI Shell
 
-The assistant-style TUI shell is the default interactive Skills Manager experience. Running `skills-manager` without a subcommand opens a full-screen terminal interface for browsing unified skill state, importing skills, removing exposures, viewing config, and reading help.
+The assistant-style TUI shell is the default interactive Skills Manager experience. Running `skills-manager` without a subcommand opens a full-screen terminal interface for browsing unified skill state, importing skills, removing exposures, opening config, and reading help.
 
 ## Launch
 
@@ -11,6 +11,12 @@ skills-manager
 ```
 
 In an interactive terminal, the app enters a ratatui/crossterm alternate-screen UI. In non-interactive contexts, it exits successfully instead of trying to take over stdin/stdout.
+
+When the config file is missing or whitespace-only, an interactive launch first
+asks for the imported-skills folder, optional repository folders, and enabled
+agent applications. This runs before the first inventory scan. Use `Shift-Tab`
+to go back without losing entered values. `Esc` or `Ctrl-C` cancels without
+saving; Enter on Step 3 saves the setup and opens the normal home screen.
 
 ## Layout
 
@@ -43,7 +49,7 @@ q
 
 Unknown commands keep the user in the shell and show an error message with a help hint.
 
-The slash suggestion menu lists `/list`, `/import_repo [URL]`, `/config`, `/help`, and `/quit`. `/import_repo` without an argument opens the repository URL form; with an argument it opens the preview. `Tab` completes the selected command suggestion, `Enter` submits it, and `Esc` cancels. An invalid URL or acquisition failure returns to the editable URL field. `/source_add` is removed without an alias. Import and remove of individual skills remain table actions; `/import` and `/remove` guide users to those row shortcuts.
+The slash suggestion menu lists `/list`, `/import_repo [URL]`, `/config`, `/help`, and `/quit`. `/config` opens the saved file through the OS association, then the configured editor fallback; the TUI restores its terminal and current screen afterward. `/import_repo` without an argument opens the repository URL form; with an argument it opens the preview. `Tab` completes the selected command suggestion, `Enter` submits it, and `Esc` cancels. An invalid URL or acquisition failure returns to the editable URL field. `/source_add` is removed without an alias. Import and remove of individual skills remain table actions; `/import` and `/remove` guide users to those row shortcuts.
 
 ## Modes
 
@@ -58,7 +64,7 @@ Global exposure rows are grouped by source repository; project-local rows are gr
 
 Repository-backed groups use the canonical repository root as identity. Repositories with the same folder name remain separate and receive distinguishing safe path context. Unresolved sources use their privacy-safe source container as identity, so unrelated `unknown` rows are not merged. Display labels omit standard home-directory prefixes and user names.
 
-Config mode shows the resolved config path and effective TOML. Sparse saved values inherit code defaults; ignored legacy fields are omitted from the effective output. The CLI offers saved, effective, and bundled-default views. Rich config editing remains outside the current scope; see the [configuration property reference](configuration.md).
+`/config` opens the saved config without parsing or rewriting it. Sparse saved values inherit code defaults; the CLI offers saved, effective, and bundled-default views. See the [configuration property reference](configuration.md).
 
 Help mode lists prompt commands and key behavior.
 

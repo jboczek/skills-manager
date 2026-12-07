@@ -253,16 +253,15 @@ impl Config {
         Self::write_new_contents(path, &self.to_toml()?)
     }
 
-    /// Write the small user-editable starter, preserving an existing file unless forced.
+    /// Write the small user-editable starter, or clear the file when forced for first-run setup.
     pub fn write_starter(path: &Path, force: bool) -> anyhow::Result<WriteOutcome> {
-        let contents = Self::starter_toml();
         if force {
             ensure_parent(path)?;
-            std::fs::write(path, contents)
+            std::fs::write(path, b"")
                 .with_context(|| format!("failed to replace config: {}", path.display()))?;
             return Ok(WriteOutcome::Replaced);
         }
-        Self::write_new_contents(path, &contents)
+        Self::write_new_contents(path, &Self::starter_toml())
     }
 
     fn starter_toml() -> String {

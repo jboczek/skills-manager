@@ -221,7 +221,7 @@ fn config_init_preserves_existing_bytes() {
 }
 
 #[test]
-fn config_init_force_replaces_invalid_config_at_explicit_path() {
+fn config_init_force_leaves_invalid_config_empty_at_explicit_path() {
     let home = TempDir::new().unwrap();
     let path = home.path().join("isolated-config.toml");
     fs::write(&path, "not valid toml [[[\n").unwrap();
@@ -242,9 +242,31 @@ fn config_init_force_replaces_invalid_config_at_explicit_path() {
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    let config_text = fs::read_to_string(path).unwrap();
-    assert_minimal_starter_config(&config_text);
-    assert!(!config_text.contains("not valid toml"), "{config_text}");
+    assert_eq!(fs::read(path).unwrap(), b"");
+}
+
+#[test]
+fn config_init_force_creates_empty_config_at_missing_explicit_path() {
+    let home = TempDir::new().unwrap();
+    let path = home.path().join("nested/isolated-config.toml");
+
+    let output = config_bin_with_home(&home)
+        .args([
+            "config",
+            "--config",
+            path.to_str().unwrap(),
+            "init",
+            "--force",
+        ])
+        .output()
+        .expect("force init runs");
+
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(fs::read(path).unwrap(), b"");
 }
 
 #[test]
