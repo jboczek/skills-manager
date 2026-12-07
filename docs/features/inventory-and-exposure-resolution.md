@@ -24,9 +24,10 @@ Inventory combines:
 All source and global target paths are resolved from validated global configuration. The launch directory does not contribute inventory rows or targets. Project-local targets come only from repositories represented by configured scan results, using fixed conventions:
 
 - `.claude/skills` exposes skills to Claude
-- `.codex/skills` exposes skills to Codex
-- `.copilot/skills` exposes skills to Copilot
-- `.agents/skills` exposes skills to Codex and Copilot
+- `.codex/skills` remains a Codex compatibility path
+- `.github/skills` exposes skills to Copilot; legacy `.copilot/skills` remains supported
+- Other project roots are the fixed paths listed in the [harness catalog](harness-catalog.md)
+- `.agents/skills` is discovered only for agents whose catalog entry declares project shared-root support
 
 There is no persistent inventory database.
 
@@ -34,13 +35,18 @@ There is no persistent inventory database.
 
 The list output renders only skills with at least one real agent exposure. Source-only scan results remain visible through `skills-manager scan` and do not create list rows.
 
-Columns include:
+Agent availability columns use the display names of configured enabled agents. The other columns are:
 
 - `SKILL`: display namespace, usually `repo-name/skill-name`
 - `SOURCE`: source repository name, or `unknown`
-- `CLAUDE`, `CODEX`, `COPILOT`: effective availability markers
 - `SCOPE`: `global` or `project-local`
 - `CONNECTION`: `symlink`, `physical`, `missing`, or `unknown`
+
+Fresh defaults enable Claude and Codex; other built-in harnesses start
+disabled. Sparse saved configs inherit omitted fields from code defaults and
+keep explicit values. Loading does not migrate or rewrite the saved TOML. See
+the [configuration property reference](configuration.md) and [complete
+harness locations and source matrix](harness-catalog.md).
 
 Unknown Git provenance is valid inventory state and renders as `unknown`.
 
@@ -54,9 +60,15 @@ For `i`, `x`, and `F`, checked rows take precedence over the cursor; cursor fall
 
 ## Effective Availability
 
-Claude, Codex, and Copilot are the product-facing agent columns. Config-only shared targets such as `.agents` are never rendered as an agent column or command target.
+Configured enabled agents are rendered using their display names. Config-only
+shared targets such as `.agents` are never rendered as agent columns or command
+targets.
 
-When Codex or Copilot references the shared `.agents` target in config, skills found in global `~/.agents/skills` contribute to that agent's effective availability. If both agents reference the same shared target, a single skill exposure can mark both `CODEX` and `COPILOT`.
+When an agent references the shared `.agents` target in config, skills found
+in global `~/.agents/skills` contribute to its effective availability. The
+built-in catalog associates this global target only with harnesses whose
+automatic discovery is established. One shared exposure can mark every
+configured agent mapped to that target.
 
 Legacy `project_dir` values still parse but are ignored. Project-local inventory is derived from scanned repositories and fixed conventions, not those legacy fields.
 

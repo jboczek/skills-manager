@@ -26,7 +26,7 @@ V1 PRDs live under `docs/prds/v1/`, V2 PRDs live under `docs/prds/v2/`, and both
 
 ## Target Outcome
 
-Skills Manager should let a power user launch one global terminal UI, inspect their local skill inventory across Codex, Claude, and Copilot, import selected skills from discovered source repositories, detach exposures safely, and trust that the tool will not hide or guess destructive filesystem changes.
+Skills Manager should let a power user launch one global terminal UI, inspect their local skill inventory across enabled configured harnesses, import selected skills from discovered source repositories, detach exposures safely, and trust that the tool will not hide or guess destructive filesystem changes.
 
 ## V1 - Manual but useful exposure workflow
 
@@ -213,6 +213,29 @@ Make Skills Manager independent of the launch directory and reduce manual source
 - **Status:** Planned.
 - **Notes / risks:** Migration is destructive-adjacent, so ambiguous matches, destination collisions, and unknown layouts remain untouched by default.
 
+### 015 - Sparse config overrides and reset
+
+- **Type:** Capability
+- **Outcome:** Users can keep concise config files while inheriting catalog defaults and intentionally reset to a minimal starter.
+- **Description:** Resolve field-level user overrides over in-code defaults, expose saved/effective/default config views, and add `config init --force` without automatic migration.
+- **Why now:** The 27-entry harness catalog made full generated configs hard to edit and inspect; sparse overrides keep defaults centralized while preserving explicit user settings.
+- **PRD candidate:** Yes. PRD: [`docs/prds/v2/prd-015-config-overrides.md`](prds/v2/prd-015-config-overrides.md)
+- **Dependencies:** 002, PRD-014 (harness catalog).
+- **Validation signal:** Tests cover sparse inheritance, list replacement, explicit false/empty values, compatibility, minimal init, and safe reset behavior.
+- **Status:** Done.
+- **Notes / risks:** `--force` intentionally discards saved overrides and custom config entries.
+
+### 016 - CLI config editing
+
+- **Type:** Capability
+- **Outcome:** Users can edit the saved config through their system file association or configured editor.
+- **Description:** Add `config edit` with OS association priority and `VISUAL`/`EDITOR` fallback while preserving the saved file and its path.
+- **Why now:** Sparse config files need a direct editing flow that leaves invalid TOML intact for repair.
+- **PRD candidate:** Yes. PRD: [`docs/prds/v2/prd-016-config-edit.md`](prds/v2/prd-016-config-edit.md)
+- **Dependencies:** 002, 015.
+- **Validation signal:** Tests verify launch priority, editor fallback and argv, unchanged invalid TOML, and no launch or write for missing files or directory targets.
+- **Status:** Done.
+
 ### Version Validation
 
 V2 works if users can launch Skills Manager from anywhere, import remote sources without manual cloning, and migrate older installs without losing confidence in what will change.
@@ -278,7 +301,7 @@ V3 works if Skills Manager becomes the trusted local place to curate, audit, and
 ## Later / Parking Lot
 
 - Stable machine-readable JSON output for automation use cases.
-- Support for additional agents beyond Codex, Claude, and Copilot.
+- Support for harnesses outside the built-in catalog.
 - CI, release automation, Homebrew tap, WinGet, and installer scripts after the local V1 workflow is proven.
 - Rich config editing inside the TUI.
 - Workspace split into multiple crates if the single crate becomes a maintenance problem.
@@ -302,6 +325,8 @@ V3 works if Skills Manager becomes the trusted local place to curate, audit, and
 | 012 | Context budget visibility | V3 | `docs/prds/012-context-budget-visibility.md` | Low | Parking lot | 004, 007 |
 | 013 | Shareable setup profiles | V3 | `docs/prds/013-shareable-setup-profiles.md` | Low | Parking lot | 008, 009, 010 |
 | 014 | Repository health and update awareness | V3 | `docs/prds/014-repository-health-and-update-awareness.md` | Low | Parking lot | 009 |
+| 015 | Sparse config overrides and reset | V2 | [`docs/prds/v2/prd-015-config-overrides.md`](prds/v2/prd-015-config-overrides.md) | Medium | Done | 002, PRD-014 (harness catalog) |
+| 016 | CLI config editing | V2 | [`docs/prds/v2/prd-016-config-edit.md`](prds/v2/prd-016-config-edit.md) | Medium | Done | 002, 015 |
 
 ## V2 Decisions
 
@@ -313,6 +338,9 @@ V3 works if Skills Manager becomes the trusted local place to curate, audit, and
 
 ## Change Log
 
+- 2026-11-14: Completed the PRD-014 Harness Catalog follow-up: 27 built-in harnesses, dynamic CLI/TUI columns, fixed project-local discovery, and source-linked locations. This is separate from V3 roadmap item 014, Repository health and update awareness. See the [PRD](prds/v2/prd-014-harness-catalog.md) and [catalog](features/harness-catalog.md).
+- 2026-11-15: Completed PRD-015 sparse config overrides, saved/effective/default views, and explicit minimal-config reset. See the [PRD](prds/v2/prd-015-config-overrides.md) and [configuration reference](features/configuration.md).
+- 2026-11-15: Completed PRD-016 CLI config editing with OS file-association priority, platform-aware editor fallback, and safe path handling. See the [PRD](prds/v2/prd-016-config-edit.md) and [configuration reference](features/configuration.md).
 - 2026-11-02: Completed the PRD-009 follow-up implementation and functional verification. Independent review passed; Docker screenshots remain unavailable, so overall verification is Inconclusive for visual evidence.
 - 2026-07-12: Completed PRD-007 v4: unified the TUI list and source discovery views, added three filter states, preserved safe import/remove boundaries, and removed interactive `/scan`.
 - 2026-06-13: Completed PRD-009 managed Git source import with preview, temporary clone validation, strict origin-aware reuse, CLI/TUI selection, and staged exposure delegation.

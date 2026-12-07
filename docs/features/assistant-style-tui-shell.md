@@ -54,11 +54,11 @@ After the inventory is loaded, the status feed adds an `Estimated tokens
 
 List mode is the sole TUI browser. `/list` refreshes one source catalog and its exposure inventory, then opens Full with one collapsed group per repository. Full contains every real global or project-local inventory row plus each discovered source skill with no real exposure. A discovered source is de-duplicated only by canonical source identity; exposure scope and agent availability are never inferred from its path.
 
-Global exposure rows are grouped by source repository; project-local rows are grouped by their containing project. Expanding a group reveals privacy-safe source paths. A discovery-only row retains the same grouping and seven-column layout, but renders `-` for Claude, Codex, Copilot, and scope, and `not exposed` for connection. Tab cycles Full, Only exposed, and Only discovered not applied. The existing list column sizes and duplicate labels remain unchanged.
+Global exposure rows are grouped by source repository; project-local rows are grouped by their containing project. Expanding a group reveals privacy-safe source paths. Agent columns follow enabled configured agents and their display names. A discovery-only row renders `-` for each agent and scope, and `not exposed` for connection. At most four harness columns are visible; `[` and `]` page through additional enabled agents while Left and Right continue source-group navigation. Tab cycles Full, Only exposed, and Only discovered not applied. Skill and source columns shrink responsively so a harness remains readable in a narrow terminal. The complete fixed paths and source links are in the [harness catalog](harness-catalog.md).
 
 Repository-backed groups use the canonical repository root as identity. Repositories with the same folder name remain separate and receive distinguishing safe path context. Unresolved sources use their privacy-safe source container as identity, so unrelated `unknown` rows are not merged. Display labels omit standard home-directory prefixes and user names.
 
-Config mode shows the resolved config path and normalized TOML. Ignored legacy fields are omitted from the normalized output. Rich config editing remains outside the current scope.
+Config mode shows the resolved config path and effective TOML. Sparse saved values inherit code defaults; ignored legacy fields are omitted from the effective output. The CLI offers saved, effective, and bundled-default views. Rich config editing remains outside the current scope; see the [configuration property reference](configuration.md).
 
 Help mode lists prompt commands and key behavior.
 
@@ -87,6 +87,7 @@ The implemented V1 key behavior is:
 - `x`: remove a selected global list skill exposure, or choose which exposure to remove when a row has multiple
 - `r`: refresh the active list while retaining its filter and matching selection/group expansion
 - `u` when an update is present: review missing commits for the selected repository and confirm its update
+- `[` / `]`: page backward or forward when enabled harness columns do not all fit
 - `Ctrl-C`: quit
 
 All source groups start collapsed. Refresh preserves expansion for source identities that still exist, and resize events keep the selected visible row within the viewport. Pressing `i` or `x` on a group row asks the user to select a skill inside the group.

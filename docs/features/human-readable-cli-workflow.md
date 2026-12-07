@@ -9,7 +9,12 @@ skills-manager list
 skills-manager scan
 skills-manager import repo-a/code-review --to claude,codex
 skills-manager remove repo-a/code-review --from claude
+skills-manager config edit
+skills-manager config init --force
 skills-manager config show
+skills-manager config show --user
+skills-manager config show --effective
+skills-manager config show --defaults
 skills-manager doctor
 ```
 
@@ -17,9 +22,22 @@ skills-manager doctor
 
 `skills-manager scan` reads configured skill source roots and prints discovered `SKILL.md` directories. It does not mutate disk.
 
-`skills-manager list` rebuilds inventory from configured global targets and fixed project-local targets inside scanned repositories. It prints only real exposures, with effective availability for Claude, Codex, and Copilot, actual source path, scope, and connection type. Source-only scan results do not create list rows.
+`skills-manager list` rebuilds inventory from configured global targets and
+fixed project-local targets inside scanned repositories. It prints only real
+exposures, with effective availability for configured enabled agents, actual
+source path, scope, and connection type. Agent columns use configured display
+names. Source-only scan results do not create list rows. Fresh defaults enable
+Claude and Codex; see the [harness catalog](harness-catalog.md) for all
+built-in locations and sources.
 
-`skills-manager config show` validates and prints normalized TOML. Ignored legacy `project_dir` values are omitted from the normalized output. If the config file is missing, it prints a `config init` hint.
+`skills-manager config init` writes the exact minimal starter and leaves an existing file unchanged. `config init --force` replaces it with that starter, including when the current TOML is invalid. `config show` prints saved TOML exactly as stored; `config show --user` is an explicit alias. `config show --effective` validates and prints resolved TOML after sparse user values are combined with code defaults; when no config exists, it prints code defaults without creating a file. `config show --defaults` prints current code defaults whether or not a file exists. Plain `show` and `--user` print a `config init` hint when no config exists. View flags are mutually exclusive. Ignored legacy `project_dir` values are omitted from effective output. See the [configuration property reference](configuration.md).
+
+`skills-manager config edit` opens the saved file through its OS association,
+then falls back to non-empty `VISUAL` and `EDITOR` commands. It preserves the
+file as stored, including invalid TOML; missing files show a `config init`
+hint and directory targets fail. `config --config PATH edit` applies to that
+path. Editor argv parsing follows the host platform, and the config path is
+passed as one absolute argument without resolving symlinks.
 
 `skills-manager doctor` validates the global context, checks source directories, checks global target directory writability, and verifies local Git CLI availability. Output is compact status lines with affected paths so failures are actionable.
 

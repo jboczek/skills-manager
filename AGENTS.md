@@ -29,6 +29,10 @@
 
 20. When a user reports that a keyboard shortcut still does not work, reproduce the terminal-delivered key event variants in tests before changing the shortcut matcher.
 
+21. When using Herdr, include the user's explicitly requested session on every command; do not rely on the active-session default.
+
+22. Keep CLI `config show` concise by default: print saved TOML exactly as stored, or the init hint when no file exists. `--user` is the same saved-TOML view; `--effective` alone prints validated resolved settings; `--defaults` prints bundled defaults; these view flags are mutually exclusive. The generated starter must contain exactly `[skills]` with `central_dir` and `scan_parent_dirs = []`, plus `[agents.claude]` and `[agents.codex]`, each with only `enabled = true`. Plain init preserves existing bytes and force init writes exactly this starter. This rule does not change the TUI's effective config view.
+
 
 
 Before implementation, make a plan and add it to temp file named after the PRD `/docs/temp/prd-xxx-plan.md`. The plan should be a step-by-step outline of how the implementation will proceed and what files need to be modified. Add the plan file but do not commit it.
