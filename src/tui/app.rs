@@ -52,6 +52,7 @@ pub struct App {
     pub info_message: Option<String>,
     pub loading: bool,
     pub pending_load: Option<PendingLoad>,
+    pub(crate) pending_config_edit: bool,
     initial_loading: bool,
     initial_load: Option<Receiver<anyhow::Result<InitialLoad>>>,
     repository_update_load: Option<Receiver<Vec<RepositoryUpdate>>>,
@@ -95,6 +96,7 @@ impl App {
             info_message: None,
             loading: false,
             pending_load: None,
+            pending_config_edit: false,
             initial_loading: false,
             initial_load: None,
             repository_update_load: None,
@@ -334,7 +336,7 @@ impl App {
                 );
             }
             TuiCommand::Config => {
-                self.mode = Mode::Config;
+                self.pending_config_edit = true;
             }
             TuiCommand::Help => {
                 self.mode = Mode::Help;

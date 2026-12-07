@@ -112,7 +112,6 @@ pub enum Mode {
     Home,
     List,
     SourceAdd,
-    Config,
     Help,
     Import,
     Remove,

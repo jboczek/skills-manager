@@ -2,7 +2,6 @@ use ratatui::Frame;
 use ratatui::layout::Rect;
 use ratatui::widgets::{Block, Borders, Paragraph, Wrap};
 
-use crate::config::Config;
 use crate::domain::{ConnectionKind, InventoryRow};
 use crate::git::RepositoryUpdate;
 use crate::tui::app::{
@@ -51,7 +50,6 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
             }
         }
         Mode::SourceAdd => render_source_add(frame, area, app),
-        Mode::Config => render_config(frame, area, app),
         Mode::Help => render_help(frame, area),
         Mode::Import => render_import(frame, area, app),
         Mode::Fix => {
@@ -76,23 +74,12 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
     }
 }
 
-fn render_config(frame: &mut Frame, area: Rect, app: &App) {
-    let config_path = Config::default_path()
-        .map(|path| path.display().to_string())
-        .unwrap_or_else(|| "<unavailable>".to_string());
-    let body = match app.config.to_toml() {
-        Ok(toml) => format!("Path: {config_path}\n\n{toml}"),
-        Err(error) => format!("Path: {config_path}\n\nFailed to render config: {error}"),
-    };
-    render_text_panel(frame, area, " Config ", &body);
-}
-
 fn render_help(frame: &mut Frame, area: Rect) {
     render_text_panel(frame, area, " Help ", help_text());
 }
 
 fn help_text() -> &'static str {
-    "Commands\n  /list                       Browse exposed and discovered skills\n  /import_repo [clone-url]    Import a repository from an HTTPS or SSH clone URL; scan the entire repository\n  /config                     Show config\n  /help                       Show this help\n  /update                     Install the latest Homebrew version and restart\n  /quit                       Exit\n\nTable actions\n  Tab                Cycle Full, exposed, discovery-only, and broken views\n  Space              Check or uncheck skill rows\n  i                  Import a selected skill or checked skills\n  f                  Fix checked or selected broken global skills after reviewing a plan\n  x                  Remove checked or selected exposed skill rows\n  r                  Refresh the current list view\n  u                  Review/update selected repository\n\nKeys\n  Enter              Submit prompt / open row details\n  Esc                Return home / cancel repository update\n  Up / Down          Move visible table or command selection\n  Left / Right       Collapse or expand source groups\n  q                  Quit from home\n  ?                  Help from home"
+    "Commands\n  /list                       Browse exposed and discovered skills\n  /import_repo [clone-url]    Import a repository from an HTTPS or SSH clone URL; scan the entire repository\n  /config                     Open the saved config\n  /help                       Show this help\n  /update                     Install the latest Homebrew version and restart\n  /quit                       Exit\n\nTable actions\n  Tab                Cycle Full, exposed, discovery-only, and broken views\n  Space              Check or uncheck skill rows\n  i                  Import a selected skill or checked skills\n  f                  Fix checked or selected broken global skills after reviewing a plan\n  x                  Remove checked or selected exposed skill rows\n  r                  Refresh the current list view\n  u                  Review/update selected repository\n\nKeys\n  Enter              Submit prompt / open row details\n  Esc                Return home / cancel repository update\n  Up / Down          Move visible table or command selection\n  Left / Right       Collapse or expand source groups\n  q                  Quit from home\n  ?                  Help from home"
 }
 
 fn render_source_add(frame: &mut Frame, area: Rect, app: &App) {
@@ -332,6 +319,7 @@ mod tests {
     use ratatui::backend::TestBackend;
 
     use super::*;
+    use crate::config::Config;
     use crate::domain::{AgentId, SkillExposure, SkillId, SkillSource};
     use crate::git::{RepositoryCommit, RepositoryUpdate};
 

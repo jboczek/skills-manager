@@ -65,7 +65,7 @@ pub struct ConfigArgs {
 pub enum ConfigSubcommand {
     /// Initialize the user config (preserves an existing file unless forced).
     Init {
-        /// Replace any existing config with the minimal starter.
+        /// Reset the config to empty so the next interactive launch starts setup.
         #[arg(long)]
         force: bool,
     },

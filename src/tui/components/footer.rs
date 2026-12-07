@@ -22,7 +22,6 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
         Mode::SourceAdd | Mode::Import | Mode::Remove => "enter confirm   esc cancel".to_string(),
         Mode::RepositoryUpdate => "arrows scroll   enter confirm   esc cancel".to_string(),
         Mode::Help => "esc back".to_string(),
-        Mode::Config => "esc back   q quit".to_string(),
         Mode::Quit => "quitting...".to_string(),
     };
 

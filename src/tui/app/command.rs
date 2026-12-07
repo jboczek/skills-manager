@@ -28,7 +28,7 @@ pub(crate) const COMMAND_SUGGESTIONS: [CommandSuggestion; 6] = [
     },
     CommandSuggestion {
         label: "/config",
-        description: "Show current configuration",
+        description: "Open the saved config",
     },
     CommandSuggestion {
         label: "/help",
