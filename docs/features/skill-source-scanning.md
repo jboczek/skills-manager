@@ -8,7 +8,7 @@ Run:
 skills-manager scan
 ```
 
-The command reads configured source roots from `[skills]` in `config.toml`. It scans `central_dir` first, then each `scan_parent_dirs` entry, bounded by `max_scan_depth`.
+The command reads configured source roots from `[skills]` in `config.toml`. It scans `import_dir` first, then each `additional_scan_dirs` entry, bounded by `max_scan_depth`.
 
 Every source path must be absolute after leading-tilde expansion. Relative paths are rejected before filesystem discovery and are never resolved against the shell's current directory.
 

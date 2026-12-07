@@ -53,16 +53,16 @@ in the TUI after terminal restoration.
 
 | TOML property | Code default | Behavior |
 |---|---|---|
-| `skills.central_dir` | `~/skills` | Primary source directory. |
-| `skills.scan_parent_dirs` | `[]` | Additional scan roots; replaces the list. |
+| `skills.import_dir` | `~/skills` | Primary source directory. |
+| `skills.additional_scan_dirs` | `[]` | Additional scan roots; replaces the list. |
 | `skills.max_scan_depth` | `10` | Maximum parent-directory scan depth. |
 | `agents.<id>.display_name` | Catalog display name | CLI/TUI column name; required for custom agents. |
-| `agents.<id>.global_dir` | Catalog global root | Global target; required for custom agents. |
+| `agents.<id>.agent_skills_dir` | Catalog global root | Global target; required for custom agents. |
 | `agents.<id>.enabled` | Catalog enabled state | Claude and Codex default to `true`; other built-ins default to `false`. New custom agents default to `false`. |
-| `agents.<id>.shared_target_ids` | Catalog shared-target IDs | Replaces the list. A custom agent defaults to `[]`. |
-| `shared_targets.<id>.display_name` | `.agents` for the built-in `agents` target | Display label; required for a custom shared target. |
-| `shared_targets.<id>.global_dir` | `~/.agents/skills` for `agents` | Global shared target path. New custom shared targets default to no global path. |
-| `shared_targets.<id>.enabled` | `true` for `agents` | Whether the shared target is active. New custom shared targets default to `false`. |
+| `agents.<id>.shared_skills_dir_ids` | Catalog shared-target IDs | Replaces the list. A custom agent defaults to `[]`. |
+| `shared_targets.<id>.display_name` | `.agents` for the built-in `.agents` target | Display label; required for a custom shared target. |
+| `shared_targets.<id>.global_dir` | `~/.agents/skills` for `.agents` | Global shared target path. New custom shared targets default to no global path. |
+| `shared_targets.<id>.enabled` | `true` for `.agents` | Whether the shared target is active. New custom shared targets default to `false`. |
 
 The per-harness display names, paths, enablement, and shared-target lists are
 listed in the [harness catalog](harness-catalog.md). Other built-in IDs use
@@ -78,7 +78,7 @@ all omitted Codex fields and every other built-in inherit current defaults:
 ```toml
 [agents.codex]
 enabled = false
-shared_target_ids = []
+shared_skills_dir_ids = []
 ```
 
 Custom agents need an explicit display name and global path. Skills Manager
@@ -87,15 +87,15 @@ does not guess project-local paths for custom IDs:
 ```toml
 [agents.local_harness]
 display_name = "Local Harness"
-global_dir = "~/.local-harness/skills"
+agent_skills_dir = "~/.local-harness/skills"
 enabled = true
-shared_target_ids = []
+shared_skills_dir_ids = []
 ```
 
 ## Initialization and reset
 
 `skills-manager config init` writes a starter with exactly two sections:
-`[skills]` contains `central_dir` and an empty `scan_parent_dirs`; `[agents]`
+`[skills]` contains `import_dir` and an empty `additional_scan_dirs`; `[agents]`
 contains only `claude` and `codex`, each with only `enabled = true`. Its
 comments link here. Plain init does not change an existing file's bytes.
 
@@ -104,3 +104,5 @@ empty. The next interactive launch then opens first-run setup. This discards
 all saved overrides, custom agents, custom shared targets, and extra source
 roots. There is no automatic migration, backup, or confirmation prompt; use
 `config show --user` to inspect saved TOML before an intentional reset.
+
+Existing configurations must be updated: rename `central_dir` to `import_dir`, `scan_parent_dirs` to `additional_scan_dirs`, agent `global_dir` to `agent_skills_dir`, and `shared_target_ids` to `shared_skills_dir_ids`. Rename the built-in shared target ID `agents` to `.agents`, including its table name `[shared_targets.".agents"]`.

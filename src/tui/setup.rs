@@ -775,7 +775,7 @@ mod tests {
 
         save_config(&path, &ConfigFileState::Missing, &expected).unwrap();
         let saved_toml = fs::read_to_string(&path).unwrap();
-        assert!(saved_toml.contains("scan_parent_dirs = []"));
+        assert!(saved_toml.contains("additional_scan_dirs = []"));
         assert_eq!(Config::load_from(&path).unwrap(), expected);
     }
 
@@ -883,7 +883,7 @@ mod tests {
             .map(|cell| cell.symbol())
             .collect::<String>();
         assert!(rendered.contains("Setup error:"));
-        assert!(rendered.contains("skills.central_dir"));
+        assert!(rendered.contains("skills.import_dir"));
         assert!(rendered.contains("must be absolute"));
     }
 
@@ -905,7 +905,7 @@ mod tests {
             .map(|cell| cell.symbol())
             .collect::<String>();
         assert!(rendered.contains("Setup error:"));
-        assert!(rendered.contains("skills.scan_parent_dirs[0]"));
+        assert!(rendered.contains("skills.additional_scan_dirs[0]"));
         assert!(rendered.contains("must be absolute"));
     }
 

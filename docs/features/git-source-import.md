@@ -34,13 +34,13 @@ Skills Manager derives the repository name from the URL, removes a trailing
 `.git`, and previews:
 
 - the normalized repository URL
-- the final `central_dir/<repository-name>` destination
+- the final `import_dir/<repository-name>` destination
 
 No directory is created and Git is not invoked until the user confirms. Non-interactive CLI use stops after the preview because acquisition requires an interactive confirmation.
 
 ## Clone And Promotion
 
-A new source is cloned to a unique temporary directory beneath `central_dir`. The Git command disables submodule recursion and initialization.
+A new source is cloned to a unique temporary directory beneath `import_dir`. The Git command disables submodule recursion and initialization.
 
 The temporary checkout is scanned with the existing bounded scanner, which does not follow symlinked directories. At least one `SKILL.md` must be found before the checkout is renamed to its final destination.
 

@@ -11,8 +11,9 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct SkillsConfig {
+    #[serde(rename = "import_dir")]
     pub central_dir: String,
-    #[serde(default)]
+    #[serde(default, rename = "additional_scan_dirs")]
     pub scan_parent_dirs: Vec<String>,
     #[serde(default = "default_max_scan_depth")]
     pub max_scan_depth: u32,
@@ -25,11 +26,12 @@ fn default_max_scan_depth() -> u32 {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct AgentConfig {
     pub display_name: String,
+    #[serde(rename = "agent_skills_dir")]
     pub global_dir: String,
     #[serde(default, skip_serializing)]
     pub project_dir: Option<String>,
     pub enabled: bool,
-    #[serde(default)]
+    #[serde(default, rename = "shared_skills_dir_ids")]
     pub shared_target_ids: Vec<String>,
 }
 
@@ -61,7 +63,9 @@ struct ConfigOverrides {
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
 struct SkillsOverrides {
+    #[serde(rename = "import_dir")]
     central_dir: Option<String>,
+    #[serde(rename = "additional_scan_dirs")]
     scan_parent_dirs: Option<Vec<String>>,
     max_scan_depth: Option<u32>,
 }
@@ -70,9 +74,11 @@ struct SkillsOverrides {
 #[serde(default)]
 struct AgentOverrides {
     display_name: Option<String>,
+    #[serde(rename = "agent_skills_dir")]
     global_dir: Option<String>,
     project_dir: Option<String>,
     enabled: Option<bool>,
+    #[serde(rename = "shared_skills_dir_ids")]
     shared_target_ids: Option<Vec<String>>,
 }
 
@@ -145,6 +151,30 @@ impl Config {
 
     /// Parse config from a TOML string without filesystem access (useful in tests).
     pub fn parse(content: &str) -> anyhow::Result<Self> {
+        let value: toml::Value =
+            toml::from_str(content).map_err(|e| anyhow::anyhow!("config parse error: {e}"))?;
+        if let Some(skills) = value.get("skills").and_then(toml::Value::as_table) {
+            for old in ["central_dir", "scan_parent_dirs"] {
+                if skills.contains_key(old) {
+                    anyhow::bail!(
+                        "obsolete configuration property skills.{old}; update your configuration"
+                    );
+                }
+            }
+        }
+        if let Some(agents) = value.get("agents").and_then(toml::Value::as_table) {
+            for (id, agent) in agents {
+                if let Some(agent) = agent.as_table() {
+                    for old in ["global_dir", "shared_target_ids"] {
+                        if agent.contains_key(old) {
+                            anyhow::bail!(
+                                "obsolete configuration property agents.{id}.{old}; update your configuration"
+                            );
+                        }
+                    }
+                }
+            }
+        }
         let overrides: ConfigOverrides =
             toml::from_str(content).map_err(|e| anyhow::anyhow!("config parse error: {e}"))?;
         overrides.resolve()
@@ -166,7 +196,7 @@ impl Config {
         let mut path_errors = Vec::new();
 
         let central_dir = resolve_active_path(
-            "skills.central_dir",
+            "skills.import_dir",
             &self.skills.central_dir,
             &mut path_errors,
         );
@@ -177,7 +207,7 @@ impl Config {
             .enumerate()
             .map(|(index, path)| {
                 resolve_active_path(
-                    &format!("skills.scan_parent_dirs[{index}]"),
+                    &format!("skills.additional_scan_dirs[{index}]"),
                     path,
                     &mut path_errors,
                 )
@@ -206,7 +236,7 @@ impl Config {
             .iter()
             .map(|(agent_id, agent)| {
                 let global_dir = resolve_active_path(
-                    &format!("agents.{agent_id}.global_dir"),
+                    &format!("agents.{agent_id}.agent_skills_dir"),
                     &agent.global_dir,
                     &mut path_errors,
                 );
@@ -268,7 +298,7 @@ impl Config {
         let defaults = Self::default_config();
         let central_dir = toml::Value::String(defaults.skills.central_dir).to_string();
         format!(
-            "# Omitted built-in settings inherit code defaults; list values replace defaults.\n# See https://github.com/jboczek/skills-manager/blob/main/docs/features/configuration.md for all overrides.\n\n[skills]\ncentral_dir = {central_dir}\nscan_parent_dirs = []\n\n[agents.claude]\nenabled = {}\n\n[agents.codex]\nenabled = {}\n",
+            "# Omitted built-in settings inherit code defaults; list values replace defaults.\n# See https://github.com/jboczek/skills-manager/blob/main/docs/features/configuration.md for all overrides.\n\n[skills]\nimport_dir = {central_dir}\nadditional_scan_dirs = []\n\n[agents.claude]\nenabled = {}\n\n[agents.codex]\nenabled = {}\n",
             defaults.agents["claude"].enabled, defaults.agents["codex"].enabled
         )
     }
@@ -307,6 +337,18 @@ impl Config {
 
 impl ConfigOverrides {
     fn resolve(self) -> anyhow::Result<Config> {
+        if self.shared_targets.contains_key("agents")
+            || self.agents.values().any(|agent| {
+                agent
+                    .shared_target_ids
+                    .as_ref()
+                    .is_some_and(|ids| ids.iter().any(|id| id == "agents"))
+            })
+        {
+            anyhow::bail!(
+                "shared target ID `agents` has changed to `.agents`; update your configuration"
+            );
+        }
         let mut config = Config::default_config();
 
         if let Some(central_dir) = self.skills.central_dir {
@@ -328,7 +370,7 @@ impl ConfigOverrides {
                     .with_context(|| format!("custom agent `{id}` requires `display_name`"))?;
                 let global_dir = overrides
                     .global_dir
-                    .with_context(|| format!("custom agent `{id}` requires `global_dir`"))?;
+                    .with_context(|| format!("custom agent `{id}` requires `agent_skills_dir`"))?;
                 config.agents.insert(
                     id,
                     AgentConfig {
@@ -443,33 +485,72 @@ fn home_dir() -> PathBuf {
 mod tests {
     use super::*;
 
+    #[test]
+    fn new_configuration_names_and_shared_directory_id_are_used() {
+        let config = Config::parse(
+            r#"
+[skills]
+import_dir = "/tmp/imports"
+additional_scan_dirs = ["/tmp/sources"]
+[agents.codex]
+agent_skills_dir = "/tmp/codex"
+shared_skills_dir_ids = [".agents"]
+[shared_targets.".agents"]
+enabled = false
+"#,
+        )
+        .unwrap();
+        assert_eq!(config.skills.central_dir, "/tmp/imports");
+        assert_eq!(config.skills.scan_parent_dirs, vec!["/tmp/sources"]);
+        assert_eq!(config.agents["codex"].global_dir, "/tmp/codex");
+        assert_eq!(config.agents["codex"].shared_target_ids, vec![".agents"]);
+        assert!(!config.shared_targets[".agents"].enabled);
+        let output = config.to_toml().unwrap();
+        assert!(output.contains("import_dir ="));
+        assert!(output.contains("agent_skills_dir ="));
+    }
+
+    #[test]
+    fn obsolete_configuration_names_and_shared_id_are_rejected() {
+        for input in [
+            "[skills]\ncentral_dir = '/tmp/skills'",
+            "[skills]\nscan_parent_dirs = []",
+            "[agents.codex]\nglobal_dir = '/tmp/skills'",
+            "[agents.codex]\nshared_target_ids = []",
+            "[agents.codex]\nshared_skills_dir_ids = ['agents']",
+            "[shared_targets.agents]\nenabled = false",
+        ] {
+            assert!(Config::parse(input).is_err(), "accepted {input}");
+        }
+    }
+
     const EXAMPLE_TOML: &str = r#"
 [skills]
-central_dir = "~/skills"
-scan_parent_dirs = []
+import_dir = "~/skills"
+additional_scan_dirs = []
 max_scan_depth = 10
 
 [agents.claude]
 display_name = "Claude"
-global_dir = "~/.claude/skills"
+agent_skills_dir = "~/.claude/skills"
 enabled = true
-shared_target_ids = []
+shared_skills_dir_ids = []
 
 [agents.codex]
 display_name = "Codex"
-global_dir = "~/.codex/skills"
+agent_skills_dir = "~/.codex/skills"
 project_dir = ".codex/skills"
 enabled = true
-shared_target_ids = ["agents"]
+shared_skills_dir_ids = [".agents"]
 
 [agents.copilot]
 display_name = "Copilot"
-global_dir = "~/.copilot/skills"
+agent_skills_dir = "~/.copilot/skills"
 project_dir = ".copilot/skills"
 enabled = true
-shared_target_ids = ["agents"]
+shared_skills_dir_ids = [".agents"]
 
-[shared_targets.agents]
+[shared_targets.".agents"]
 display_name = ".agents"
 project_dir = ".agents"
 enabled = true
@@ -506,13 +587,13 @@ confirm_physical_delete = true
     #[test]
     fn shared_targets_are_not_in_agents() {
         let cfg = Config::default_config();
-        assert!(!cfg.agents.contains_key("agents"));
-        assert!(cfg.shared_targets.contains_key("agents"));
+        assert!(!cfg.agents.contains_key(".agents"));
+        assert!(cfg.shared_targets.contains_key(".agents"));
         assert_eq!(
-            cfg.shared_targets["agents"].global_dir.as_deref(),
+            cfg.shared_targets[".agents"].global_dir.as_deref(),
             Some("~/.agents/skills")
         );
-        assert!(cfg.shared_targets["agents"].project_dir.is_none());
+        assert!(cfg.shared_targets[".agents"].project_dir.is_none());
     }
 
     #[test]
@@ -524,14 +605,14 @@ confirm_physical_delete = true
             cfg.agents["codex"].project_dir,
             Some(".codex/skills".to_string())
         );
-        assert_eq!(cfg.agents["copilot"].shared_target_ids, vec!["agents"]);
+        assert_eq!(cfg.agents["copilot"].shared_target_ids, vec![".agents"]);
         assert!(cfg.agents["copilot"].enabled);
         assert_eq!(
-            cfg.shared_targets["agents"].global_dir.as_deref(),
+            cfg.shared_targets[".agents"].global_dir.as_deref(),
             Some("~/.agents/skills")
         );
         assert_eq!(
-            cfg.shared_targets["agents"].project_dir.as_deref(),
+            cfg.shared_targets[".agents"].project_dir.as_deref(),
             Some(".agents")
         );
         assert_eq!(cfg.agents.len(), AGENT_CATALOG.len());
@@ -542,11 +623,11 @@ confirm_physical_delete = true
         let config = Config::parse(
             r#"
 [skills]
-scan_parent_dirs = ["~/extra-sources"]
+additional_scan_dirs = ["~/extra-sources"]
 
 [agents.codex]
 enabled = false
-shared_target_ids = []
+shared_skills_dir_ids = []
 
 [agents.claude]
 display_name = "Claude Local"
@@ -577,21 +658,21 @@ display_name = "Claude Local"
     fn sparse_shared_target_overrides_inherit_catalog_defaults() {
         let config = Config::parse(
             r#"
-[shared_targets.agents]
+[shared_targets.".agents"]
 enabled = false
 "#,
         )
         .expect("partial shared target should inherit omitted fields");
 
         assert_eq!(
-            config.shared_targets["agents"].display_name,
+            config.shared_targets[".agents"].display_name,
             SHARED_TARGET_DISPLAY_NAME
         );
         assert_eq!(
-            config.shared_targets["agents"].global_dir.as_deref(),
+            config.shared_targets[".agents"].global_dir.as_deref(),
             Some(SHARED_TARGET_GLOBAL_DIR)
         );
-        assert!(!config.shared_targets["agents"].enabled);
+        assert!(!config.shared_targets[".agents"].enabled);
     }
 
     #[test]
@@ -607,7 +688,7 @@ display_name = "Custom"
         assert!(
             Config::parse(
                 r#"[agents.custom]
-global_dir = "~/.custom/skills"
+agent_skills_dir = "~/.custom/skills"
 "#
             )
             .is_err()
@@ -616,7 +697,7 @@ global_dir = "~/.custom/skills"
         let config = Config::parse(
             r#"[agents.custom]
 display_name = "Custom"
-global_dir = "~/.custom/skills"
+agent_skills_dir = "~/.custom/skills"
 "#,
         )
         .expect("custom global agent should not need guessed fields");
@@ -689,7 +770,7 @@ confirm_physical_delete = true
         assert!(claude.shared_target_ids.is_empty());
 
         let codex = &cfg.agents["codex"];
-        assert_eq!(codex.shared_target_ids, vec!["agents"]);
+        assert_eq!(codex.shared_target_ids, vec![".agents"]);
     }
 
     #[test]
@@ -761,7 +842,7 @@ confirm_physical_delete = true
             .expect_err("relative path should fail");
         let message = error.to_string();
 
-        assert!(message.contains("skills.central_dir"));
+        assert!(message.contains("skills.import_dir"));
         assert!(message.contains("relative/skills"));
     }
 
