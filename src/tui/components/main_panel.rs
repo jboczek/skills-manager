@@ -45,6 +45,8 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
                     &app.list_rows,
                     &app.list_table,
                     &app.scan_results,
+                    &app.global_context.agents,
+                    app.agent_column_page,
                 );
             }
         }

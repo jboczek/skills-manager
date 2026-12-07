@@ -50,6 +50,41 @@ pub struct Config {
     pub shared_targets: BTreeMap<String, SharedTargetConfig>,
 }
 
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+struct ConfigOverrides {
+    skills: SkillsOverrides,
+    agents: BTreeMap<String, AgentOverrides>,
+    shared_targets: BTreeMap<String, SharedTargetOverrides>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+struct SkillsOverrides {
+    central_dir: Option<String>,
+    scan_parent_dirs: Option<Vec<String>>,
+    max_scan_depth: Option<u32>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+struct AgentOverrides {
+    display_name: Option<String>,
+    global_dir: Option<String>,
+    project_dir: Option<String>,
+    enabled: Option<bool>,
+    shared_target_ids: Option<Vec<String>>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+struct SharedTargetOverrides {
+    display_name: Option<String>,
+    global_dir: Option<String>,
+    project_dir: Option<String>,
+    enabled: Option<bool>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GlobalContext {
     pub central_dir: PathBuf,
@@ -61,37 +96,25 @@ pub struct GlobalContext {
 
 impl Config {
     pub fn default_config() -> Self {
-        let mut agents = BTreeMap::new();
-        agents.insert(
-            AGENT_ID_CLAUDE.to_string(),
-            AgentConfig {
-                display_name: AGENT_NAME_CLAUDE.to_string(),
-                global_dir: AGENT_GLOBAL_DIR_CLAUDE.to_string(),
-                project_dir: None,
-                enabled: true,
-                shared_target_ids: vec![],
-            },
-        );
-        agents.insert(
-            AGENT_ID_CODEX.to_string(),
-            AgentConfig {
-                display_name: AGENT_NAME_CODEX.to_string(),
-                global_dir: AGENT_GLOBAL_DIR_CODEX.to_string(),
-                project_dir: None,
-                enabled: true,
-                shared_target_ids: vec![SHARED_TARGET_AGENTS.to_string()],
-            },
-        );
-        agents.insert(
-            AGENT_ID_COPILOT.to_string(),
-            AgentConfig {
-                display_name: AGENT_NAME_COPILOT.to_string(),
-                global_dir: AGENT_GLOBAL_DIR_COPILOT.to_string(),
-                project_dir: None,
-                enabled: true,
-                shared_target_ids: vec![SHARED_TARGET_AGENTS.to_string()],
-            },
-        );
+        let agents = AGENT_CATALOG
+            .iter()
+            .map(|definition| {
+                (
+                    definition.id.to_string(),
+                    AgentConfig {
+                        display_name: definition.display_name.to_string(),
+                        global_dir: definition.global_dir.to_string(),
+                        project_dir: None,
+                        enabled: definition.enabled_by_default,
+                        shared_target_ids: definition
+                            .shared_target_ids
+                            .iter()
+                            .map(|target_id| (*target_id).to_string())
+                            .collect(),
+                    },
+                )
+            })
+            .collect();
 
         let mut shared_targets = BTreeMap::new();
         shared_targets.insert(
@@ -122,10 +145,9 @@ impl Config {
 
     /// Parse config from a TOML string without filesystem access (useful in tests).
     pub fn parse(content: &str) -> anyhow::Result<Self> {
-        let mut config: Self =
+        let overrides: ConfigOverrides =
             toml::from_str(content).map_err(|e| anyhow::anyhow!("config parse error: {e}"))?;
-        config.apply_legacy_defaults();
-        Ok(config)
+        overrides.resolve()
     }
 
     pub fn load_from(path: &Path) -> anyhow::Result<Self> {
@@ -228,19 +250,39 @@ impl Config {
     /// Write this config to `path`, creating parent directories as needed.
     /// Fails if the file already exists (use `create_new` semantics).
     pub fn write_new(&self, path: &Path) -> anyhow::Result<WriteOutcome> {
-        if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent).with_context(|| {
-                format!("failed to create config directory: {}", parent.display())
-            })?;
+        Self::write_new_contents(path, &self.to_toml()?)
+    }
+
+    /// Write the small user-editable starter, preserving an existing file unless forced.
+    pub fn write_starter(path: &Path, force: bool) -> anyhow::Result<WriteOutcome> {
+        let contents = Self::starter_toml();
+        if force {
+            ensure_parent(path)?;
+            std::fs::write(path, contents)
+                .with_context(|| format!("failed to replace config: {}", path.display()))?;
+            return Ok(WriteOutcome::Replaced);
         }
-        let toml_str = self.to_toml()?;
+        Self::write_new_contents(path, &contents)
+    }
+
+    fn starter_toml() -> String {
+        let defaults = Self::default_config();
+        let central_dir = toml::Value::String(defaults.skills.central_dir).to_string();
+        format!(
+            "# Omitted built-in settings inherit code defaults; list values replace defaults.\n# See https://github.com/jboczek/skills-manager/blob/main/docs/features/configuration.md for all overrides.\n\n[skills]\ncentral_dir = {central_dir}\nscan_parent_dirs = []\n\n[agents.claude]\nenabled = {}\n\n[agents.codex]\nenabled = {}\n",
+            defaults.agents["claude"].enabled, defaults.agents["codex"].enabled
+        )
+    }
+
+    fn write_new_contents(path: &Path, contents: &str) -> anyhow::Result<WriteOutcome> {
+        ensure_parent(path)?;
         match std::fs::OpenOptions::new()
             .write(true)
             .create_new(true)
             .open(path)
         {
             Ok(mut file) => {
-                file.write_all(toml_str.as_bytes())
+                file.write_all(contents.as_bytes())
                     .with_context(|| format!("failed to write config: {}", path.display()))?;
                 Ok(WriteOutcome::Created)
             }
@@ -264,6 +306,104 @@ impl Config {
     }
 }
 
+impl ConfigOverrides {
+    fn resolve(self) -> anyhow::Result<Config> {
+        let mut config = Config::default_config();
+
+        if let Some(central_dir) = self.skills.central_dir {
+            config.skills.central_dir = central_dir;
+        }
+        if let Some(scan_parent_dirs) = self.skills.scan_parent_dirs {
+            config.skills.scan_parent_dirs = scan_parent_dirs;
+        }
+        if let Some(max_scan_depth) = self.skills.max_scan_depth {
+            config.skills.max_scan_depth = max_scan_depth;
+        }
+
+        for (id, overrides) in self.agents {
+            if let Some(agent) = config.agents.get_mut(&id) {
+                apply_agent_overrides(agent, overrides);
+            } else {
+                let display_name = overrides
+                    .display_name
+                    .with_context(|| format!("custom agent `{id}` requires `display_name`"))?;
+                let global_dir = overrides
+                    .global_dir
+                    .with_context(|| format!("custom agent `{id}` requires `global_dir`"))?;
+                config.agents.insert(
+                    id,
+                    AgentConfig {
+                        display_name,
+                        global_dir,
+                        project_dir: overrides.project_dir,
+                        enabled: overrides.enabled.unwrap_or(false),
+                        shared_target_ids: overrides.shared_target_ids.unwrap_or_default(),
+                    },
+                );
+            }
+        }
+
+        for (id, overrides) in self.shared_targets {
+            if let Some(target) = config.shared_targets.get_mut(&id) {
+                if let Some(display_name) = overrides.display_name {
+                    target.display_name = display_name;
+                }
+                if let Some(global_dir) = overrides.global_dir {
+                    target.global_dir = Some(global_dir);
+                }
+                if let Some(project_dir) = overrides.project_dir {
+                    target.project_dir = Some(project_dir);
+                }
+                if let Some(enabled) = overrides.enabled {
+                    target.enabled = enabled;
+                }
+            } else {
+                let display_name = overrides.display_name.with_context(|| {
+                    format!("custom shared target `{id}` requires `display_name`")
+                })?;
+                config.shared_targets.insert(
+                    id,
+                    SharedTargetConfig {
+                        display_name,
+                        global_dir: overrides.global_dir,
+                        project_dir: overrides.project_dir,
+                        enabled: overrides.enabled.unwrap_or(false),
+                    },
+                );
+            }
+        }
+
+        config.apply_legacy_defaults();
+        Ok(config)
+    }
+}
+
+fn apply_agent_overrides(agent: &mut AgentConfig, overrides: AgentOverrides) {
+    if let Some(display_name) = overrides.display_name {
+        agent.display_name = display_name;
+    }
+    if let Some(global_dir) = overrides.global_dir {
+        agent.global_dir = global_dir;
+    }
+    if let Some(project_dir) = overrides.project_dir {
+        agent.project_dir = Some(project_dir);
+    }
+    if let Some(enabled) = overrides.enabled {
+        agent.enabled = enabled;
+    }
+    if let Some(shared_target_ids) = overrides.shared_target_ids {
+        agent.shared_target_ids = shared_target_ids;
+    }
+}
+
+fn ensure_parent(path: &Path) -> anyhow::Result<()> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)
+            .with_context(|| format!("failed to create config directory: {}", parent.display()))?;
+    }
+    Ok(())
+}
+
 fn resolve_active_path(field: &str, raw_path: &str, errors: &mut Vec<String>) -> PathBuf {
     let path = expand_tilde(raw_path);
     if !path.is_absolute() {
@@ -277,6 +417,7 @@ fn resolve_active_path(field: &str, raw_path: &str, errors: &mut Vec<String>) ->
 pub enum WriteOutcome {
     Created,
     AlreadyExists,
+    Replaced,
 }
 
 /// Expand a leading `~` or `~/` to the user's home directory.
@@ -345,7 +486,14 @@ confirm_physical_delete = true
         assert!(cfg.agents.contains_key("claude"));
         assert!(cfg.agents.contains_key("codex"));
         assert!(cfg.agents.contains_key("copilot"));
-        assert_eq!(cfg.agents.len(), 3);
+        assert_eq!(cfg.agents.len(), 27);
+        assert!(cfg.agents["claude"].enabled);
+        assert!(cfg.agents["codex"].enabled);
+        assert!(
+            cfg.agents
+                .iter()
+                .all(|(id, agent)| { agent.enabled == matches!(id.as_str(), "claude" | "codex") })
+        );
     }
 
     #[test]
@@ -378,6 +526,7 @@ confirm_physical_delete = true
             Some(".codex/skills".to_string())
         );
         assert_eq!(cfg.agents["copilot"].shared_target_ids, vec!["agents"]);
+        assert!(cfg.agents["copilot"].enabled);
         assert_eq!(
             cfg.shared_targets["agents"].global_dir.as_deref(),
             Some("~/.agents/skills")
@@ -386,6 +535,98 @@ confirm_physical_delete = true
             cfg.shared_targets["agents"].project_dir.as_deref(),
             Some(".agents")
         );
+        assert_eq!(cfg.agents.len(), AGENT_CATALOG.len());
+    }
+
+    #[test]
+    fn sparse_overrides_inherit_defaults_and_replace_lists() {
+        let config = Config::parse(
+            r#"
+[skills]
+scan_parent_dirs = ["~/extra-sources"]
+
+[agents.codex]
+enabled = false
+shared_target_ids = []
+
+[agents.claude]
+display_name = "Claude Local"
+"#,
+        )
+        .expect("sparse config should inherit omitted fields");
+        let defaults = Config::default_config();
+
+        assert_eq!(config.skills.central_dir, defaults.skills.central_dir);
+        assert_eq!(config.skills.scan_parent_dirs, vec!["~/extra-sources"]);
+        assert_eq!(config.skills.max_scan_depth, defaults.skills.max_scan_depth);
+        assert_eq!(config.agents.len(), defaults.agents.len());
+        assert_eq!(config.agents["claude"].display_name, "Claude Local");
+        assert_eq!(
+            config.agents["claude"].global_dir,
+            defaults.agents["claude"].global_dir
+        );
+        assert_eq!(
+            config.agents["claude"].shared_target_ids,
+            defaults.agents["claude"].shared_target_ids
+        );
+        assert!(!config.agents["codex"].enabled);
+        assert!(config.agents["codex"].shared_target_ids.is_empty());
+        assert_eq!(config.agents["copilot"], defaults.agents["copilot"]);
+    }
+
+    #[test]
+    fn sparse_shared_target_overrides_inherit_catalog_defaults() {
+        let config = Config::parse(
+            r#"
+[shared_targets.agents]
+enabled = false
+"#,
+        )
+        .expect("partial shared target should inherit omitted fields");
+
+        assert_eq!(
+            config.shared_targets["agents"].display_name,
+            SHARED_TARGET_DISPLAY_NAME
+        );
+        assert_eq!(
+            config.shared_targets["agents"].global_dir.as_deref(),
+            Some(SHARED_TARGET_GLOBAL_DIR)
+        );
+        assert!(!config.shared_targets["agents"].enabled);
+    }
+
+    #[test]
+    fn custom_agents_require_display_name_and_global_dir() {
+        assert!(
+            Config::parse(
+                r#"[agents.custom]
+display_name = "Custom"
+"#
+            )
+            .is_err()
+        );
+        assert!(
+            Config::parse(
+                r#"[agents.custom]
+global_dir = "~/.custom/skills"
+"#
+            )
+            .is_err()
+        );
+
+        let config = Config::parse(
+            r#"[agents.custom]
+display_name = "Custom"
+global_dir = "~/.custom/skills"
+"#,
+        )
+        .expect("custom global agent should not need guessed fields");
+        let custom = &config.agents["custom"];
+        assert_eq!(custom.display_name, "Custom");
+        assert_eq!(custom.global_dir, "~/.custom/skills");
+        assert!(!custom.enabled);
+        assert!(custom.shared_target_ids.is_empty());
+        assert!(custom.project_dir.is_none());
     }
 
     #[test]
@@ -395,14 +636,15 @@ confirm_physical_delete = true
     }
 
     #[test]
-    fn parse_missing_skills_section_returns_error() {
+    fn parse_missing_skills_section_inherits_defaults() {
         let toml = r#"
 [preferences]
 default_connection = "symlink"
 confirm_physical_delete = true
 "#;
-        let result = Config::parse(toml);
-        assert!(result.is_err());
+        let config = Config::parse(toml).expect("missing sections inherit defaults");
+        assert_eq!(config.skills.central_dir, DEFAULT_SKILLS_CENTRAL_DIR);
+        assert_eq!(config.agents.len(), AGENT_CATALOG.len());
     }
 
     #[test]

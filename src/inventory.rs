@@ -2,10 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::constants::{
-    AGENT_ID_CLAUDE, AGENT_ID_CODEX, AGENT_ID_COPILOT, AGENT_PROJECT_DIR_CLAUDE,
-    AGENT_PROJECT_DIR_CODEX, AGENT_PROJECT_DIR_COPILOT, SHARED_TARGET_PROJECT_DIR,
-};
+use crate::constants::AGENT_CATALOG;
 use crate::domain::{
     AgentId, ConnectionKind, InventoryRow, Scope, SkillExposure, SkillId, SkillSource,
 };
@@ -129,14 +126,20 @@ pub fn project_root_from_exposure_path(path: &Path) -> Option<PathBuf> {
     if target_dir.file_name()?.to_string_lossy() != "skills" {
         return None;
     }
-    let agent_dir = target_dir.parent()?;
-    if !matches!(
-        agent_dir.file_name()?.to_string_lossy().as_ref(),
-        ".claude" | ".codex" | ".copilot" | ".agents"
-    ) {
-        return None;
+    AGENT_CATALOG
+        .iter()
+        .flat_map(|agent| agent.project_dirs)
+        .find_map(|relative_dir| project_root_for_target(target_dir, relative_dir))
+}
+
+fn project_root_for_target(target_dir: &Path, relative_dir: &str) -> Option<PathBuf> {
+    let relative_dir = Path::new(relative_dir);
+    let depth = relative_dir.components().count();
+    let mut project_root = target_dir;
+    for _ in 0..depth {
+        project_root = project_root.parent()?;
     }
-    agent_dir.parent().map(Path::to_path_buf)
+    (project_root.join(relative_dir) == target_dir).then(|| project_root.to_path_buf())
 }
 
 fn build_scan_index(scan_results: &[ScanResult]) -> HashMap<String, ScanResult> {
@@ -187,18 +190,19 @@ fn inventory_targets(cfg: &InventoryConfig) -> Vec<InventoryTarget> {
 
     for project_root in project_roots {
         for agent in &enabled_agents {
-            let project_dirs: &[&str] = match agent.agent_id.as_str() {
-                AGENT_ID_CLAUDE => &[AGENT_PROJECT_DIR_CLAUDE],
-                AGENT_ID_CODEX => &[AGENT_PROJECT_DIR_CODEX, SHARED_TARGET_PROJECT_DIR],
-                AGENT_ID_COPILOT => &[AGENT_PROJECT_DIR_COPILOT, SHARED_TARGET_PROJECT_DIR],
-                _ => &[],
-            };
-            targets.extend(project_dirs.iter().map(|relative_path| InventoryTarget {
-                agent_id: agent.agent_id.clone(),
-                path: project_root.join(relative_path),
-                scope: Scope::ProjectLocal,
-                project_root: Some(project_root.clone()),
-            }));
+            if let Some(definition) = AGENT_CATALOG
+                .iter()
+                .find(|definition| definition.id == agent.agent_id)
+            {
+                targets.extend(definition.project_dirs.iter().map(|relative_path| {
+                    InventoryTarget {
+                        agent_id: agent.agent_id.clone(),
+                        path: project_root.join(relative_path),
+                        scope: Scope::ProjectLocal,
+                        project_root: Some(project_root.clone()),
+                    }
+                }));
+            }
         }
     }
 
@@ -407,8 +411,8 @@ mod tests {
         });
         assert_eq!(rows[0].source.repo_path.as_ref(), Some(&repo));
         assert!(rows[0].is_broken());
-        assert!(crate::output::render_inventory(&rows).contains("broken"));
-        assert!(!crate::output::render_inventory(&rows).contains("✓"));
+        assert!(crate::output::render_inventory(&rows, &[]).contains("broken"));
+        assert!(!crate::output::render_inventory(&rows, &[]).contains("✓"));
         assert_eq!(
             crate::tui::unified_list::project_rows(
                 &rows,
@@ -586,6 +590,24 @@ mod tests {
             project_root_from_exposure_path(Path::new("/tmp/custom/skills/adx-intake")),
             None
         );
+        assert_eq!(
+            project_root_from_exposure_path(Path::new(
+                "/workspace/app/.gemini/config/skills/adx-intake"
+            )),
+            None
+        );
+        for relative_path in [
+            ".clinerules/skills/adx-intake",
+            ".github/skills/adx-intake",
+            ".pi/skills/adx-intake",
+            ".prime/agent/skills/adx-intake",
+        ] {
+            assert_eq!(
+                project_root_from_exposure_path(&Path::new("/workspace/app").join(relative_path)),
+                Some(PathBuf::from("/workspace/app")),
+                "{relative_path}"
+            );
+        }
     }
 
     #[test]
@@ -596,6 +618,7 @@ mod tests {
         let conventions = [
             (".claude/skills/claude-only", "claude-only"),
             (".codex/skills/codex-only", "codex-only"),
+            (".codex/skills/codex-legacy-only", "codex-legacy-only"),
             (".copilot/skills/copilot-only", "copilot-only"),
             (".agents/skills/shared", "shared"),
         ];
@@ -643,6 +666,7 @@ mod tests {
         };
         assert_eq!(agents_for("claude-only"), HashSet::from(["claude"]));
         assert_eq!(agents_for("codex-only"), HashSet::from(["codex"]));
+        assert_eq!(agents_for("codex-legacy-only"), HashSet::from(["codex"]));
         assert_eq!(agents_for("copilot-only"), HashSet::from(["copilot"]));
         assert_eq!(agents_for("shared"), HashSet::from(["codex", "copilot"]));
     }

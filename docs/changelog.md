@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-11-15
+
+| Time | Change | Docs |
+|---|---|---|
+| 2026-11-15 12:43 | Added `config edit` with OS association priority, platform-aware editor fallback, and opaque absolute config-path arguments. | `README.md`, `features/configuration.md`, `features/human-readable-cli-workflow.md`, `prds/v2/prd-016-config-edit.md`, `roadmap.md` |
+| 2026-11-15 12:22 | Clarified concise saved, effective, and defaults config views; completed the exact minimal starter shape. | `README.md`, `features/configuration.md`, `features/human-readable-cli-workflow.md`, `features/assistant-style-tui-shell.md`, `prds/v2/prd-015-config-overrides.md`, `roadmap.md` |
+| 2026-11-15 00:45 | Superseded: temporarily made plain `config show` print code defaults when no file exists. | `README.md`, `features/configuration.md`, `features/human-readable-cli-workflow.md`, `prds/v2/prd-015-config-overrides.md` |
+| 2026-11-15 00:31 | Added sparse config overrides, effective/user/default views, and explicit reset to a minimal starter. | `README.md`, `features/configuration.md`, `features/human-readable-cli-workflow.md`, `features/harness-catalog.md`, `features/inventory-and-exposure-resolution.md`, `features/assistant-style-tui-shell.md`, `prds/v2/prd-015-config-overrides.md`, `prds/v2/prd-014-harness-catalog.md`, `roadmap.md` |
+
+## 2026-11-14
+
+| Time | Change | Docs |
+|---|---|---|
+| 2026-11-14 11:28 | Added the 27-entry harness catalog, dynamic inventory columns, fixed project-local discovery, and source-linked documentation. | `README.md`, `features/harness-catalog.md`, `features/human-readable-cli-workflow.md`, `features/inventory-and-exposure-resolution.md`, `features/assistant-style-tui-shell.md`, `prds/v2/prd-014-harness-catalog.md`, `roadmap.md` |
+
 ## 2026-11-02
 
 | Time | Change | Docs |

@@ -33,6 +33,7 @@ pub struct App {
     pub inventory: Vec<InventoryRow>,
     pub list_rows: Vec<UnifiedListRow>,
     pub list_filter: ListFilter,
+    pub(crate) agent_column_page: usize,
     pub scan_results: Vec<ScanResult>,
     pub repository_updates: Vec<RepositoryUpdate>,
     context_estimates: Option<Vec<ContextEstimate>>,
@@ -75,6 +76,7 @@ impl App {
             inventory: Vec::new(),
             list_rows: Vec::new(),
             list_filter: ListFilter::Full,
+            agent_column_page: 0,
             scan_results: Vec::new(),
             repository_updates: Vec::new(),
             context_estimates: None,
@@ -189,6 +191,22 @@ impl App {
         } else {
             self.loaded_skill_count().to_string()
         }
+    }
+
+    pub fn move_agent_column_page(&mut self, terminal_width: u16, forward: bool) {
+        let layout = crate::tui::components::table::agent_column_layout(
+            terminal_width,
+            &self.global_context.agents,
+            self.agent_column_page,
+        );
+        if layout.page_count == 0 {
+            return;
+        }
+        self.agent_column_page = if forward {
+            (layout.page + 1).min(layout.page_count - 1)
+        } else {
+            layout.page.saturating_sub(1)
+        };
     }
 
     /// Refresh inventory from filesystem.

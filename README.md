@@ -44,9 +44,9 @@ gh workflow run release.yml --ref "$tag" --field tag="$tag"
 
 ## Assistant-style TUI
 Skills Manager is a Rust CLI/TUI for discovering directories that contain
-`SKILL.md` and managing their exposures to Codex, Claude, and Copilot. It
-builds one privacy-safe inventory, groups skills by source repository, and
-shows the exact filesystem plan before a mutation is applied.
+`SKILL.md` and managing their exposures to configured harnesses. It builds
+one privacy-safe inventory, groups skills by source repository, and shows the
+exact filesystem plan before a mutation is applied.
 
 ## TUI at a glance
 
@@ -78,10 +78,10 @@ unchanged.
   <img src="docs/assets/skills-manager-inventory.png" width="960" alt="Skills Manager unified inventory grouped by source repository">
 </p>
 
-The table keeps seven stable columns: `SKILL`, `SOURCE`, `CLAUDE`, `CODEX`,
-`COPILOT`, `SCOPE`, and `CONNECTION`. Project-local rows are visible but
-read-only, while discovery-only rows can be imported without implying an
-existing exposure.
+The table renders `SKILL`, `SOURCE`, the configured enabled harnesses, `SCOPE`,
+and `CONNECTION`. The TUI shows at most four harness columns at once; use `[` and
+`]` to page through more. Project-local rows are visible but read-only, while
+discovery-only rows can be imported without implying an existing exposure.
 
 ## Highlights
 
@@ -109,9 +109,15 @@ cargo run -- config init
 cargo run
 ```
 
-The generated config uses `~/skills` as the central source directory and
-configures global targets for Claude, Codex, and Copilot. Edit the TOML if
-your source roots or agent directories differ, then launch the TUI again.
+The starter contains only `[skills]` with `central_dir = "~/skills"` and an
+empty `scan_parent_dirs`, plus `[agents.claude]` and `[agents.codex]` with
+`enabled = true`. Other harness settings come from the bundled catalog and are
+inherited when omitted. Claude and Codex are enabled by default; the other
+built-ins start disabled. Edit the TOML to enable additional harnesses or
+change their target paths, then launch the TUI again. See the
+[configuration property reference](docs/features/configuration.md) for
+overrides and the [harness catalog](docs/features/harness-catalog.md) for
+supported locations and their sources.
 
 For a release build:
 
@@ -150,6 +156,7 @@ exposure keeps the source without adding agent links.
 |---|---|
 | `Up` / `Down` | Move through visible source groups and skill rows. |
 | `Left` / `Right` | Collapse a group, expand it, or move to its first skill. |
+| `[` / `]` | Page through enabled harness columns when they do not all fit. |
 | `Tab` | Cycle `Full`, `Only exposed`, and `Only discovered not applied`. |
 | `Space` | Check or uncheck a skill row for a batch action. |
 | `i` | Import the selected skill or checked skills to enabled agents. |
@@ -189,8 +196,13 @@ skills-manager list
 skills-manager doctor
 
 skills-manager config init
+skills-manager config init --force
 skills-manager config path
+skills-manager config edit
 skills-manager config show
+skills-manager config show --user
+skills-manager config show --effective
+skills-manager config show --defaults
 
 skills-manager import-repo https://github.com/example/skills.git
 skills-manager import repo-a/code-review --to claude,codex
@@ -216,8 +228,25 @@ The active configuration contains three small pieces:
   `10`.
 
 Active paths must be absolute or begin with `~`; relative paths are rejected
-before scanning or plan creation. The config also defines enabled agent
-targets and the shared `.agents/skills` target used by Codex and Copilot.
+before scanning or plan creation. The config defines enabled harness targets
+and the shared `.agents/skills` target used by the catalogued harnesses that
+discover it automatically. Saved TOML can contain only the values you want to
+override; omitted built-in fields inherit code defaults and saved files are
+not migrated or rewritten. `config show` prints saved TOML exactly as stored;
+`config show --user` keeps that view as an explicit alias. `--effective`
+validates and prints resolved settings, using code defaults without creating a
+file when none exists; `--defaults` prints bundled defaults. Plain show and
+`--user` print a `config init` hint when no file exists. Plain `config init`
+preserves an existing file; `config init --force` resets it to the exact
+minimal starter and discards its previous contents. See the
+[configuration property reference](docs/features/configuration.md) for every
+override and default, and the [harness catalog](docs/features/harness-catalog.md)
+for supported paths and sources.
+
+`config edit` opens the saved TOML with its OS file association first, then
+tries non-empty `VISUAL` and `EDITOR` commands if that launch fails. It opens
+the saved file directly, including invalid TOML. Missing files show a
+`config init` hint; `config --config PATH edit` edits the specified file.
 
 ## Development
 

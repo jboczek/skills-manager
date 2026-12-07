@@ -162,7 +162,7 @@ pub fn run(args: ImportArgs) -> Result<()> {
     }
 
     let rows = helpers::fresh_global_inventory(&context)?;
-    println!("{}", output::render_inventory(&rows));
+    println!("{}", output::render_inventory(&rows, &context.agents));
     Ok(())
 }
 

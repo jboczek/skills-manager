@@ -182,6 +182,12 @@ fn handle_key_with_preview_area(
         KeyCode::Right if app.mode == Mode::List => {
             app.list_table.move_right(table_height);
         }
+        KeyCode::Char('[') if app.input.is_empty() && app.mode == Mode::List => {
+            app.move_agent_column_page(preview_area.width, false);
+        }
+        KeyCode::Char(']') if app.input.is_empty() && app.mode == Mode::List => {
+            app.move_agent_column_page(preview_area.width, true);
+        }
         KeyCode::Char('?') if app.input.is_empty() => {
             app.mode = Mode::Help;
         }
@@ -428,6 +434,106 @@ mod tests {
     }
 
     #[test]
+    fn harness_page_keys_preserve_checked_rows_selection_and_group_navigation_across_resizes() {
+        for checked_count in 0..=2 {
+            let mut config = Config::default_config();
+            for agent in config.agents.values_mut() {
+                agent.enabled = false;
+            }
+            for index in 0..5 {
+                config.agents.insert(
+                    format!("harness-{index}"),
+                    crate::config::AgentConfig {
+                        display_name: format!("Harness {index}"),
+                        global_dir: format!("/tmp/harness-{index}/skills"),
+                        project_dir: None,
+                        enabled: true,
+                        shared_target_ids: vec![],
+                    },
+                );
+            }
+            let mut app = App::new(config).unwrap();
+            app.mode = Mode::List;
+            app.inventory = (0..4)
+                .map(|index| inventory_row(&format!("skill-{index}")))
+                .collect();
+            app.enter_list_mode();
+            let area = Rect::new(0, 0, 80, 12);
+            handle_key_with_preview_area(&mut app, key(KeyCode::Right), 3, area).unwrap();
+            handle_key_with_preview_area(&mut app, key(KeyCode::Right), 3, area).unwrap();
+
+            for _ in 0..checked_count {
+                handle_key_with_preview_area(&mut app, key(KeyCode::Char(' ')), 3, area).unwrap();
+                handle_key_with_preview_area(&mut app, key(KeyCode::Down), 3, area).unwrap();
+            }
+
+            let expected_checked = (0..checked_count)
+                .map(|index| SkillId {
+                    namespace: "repo-a".to_string(),
+                    name: format!("skill-{index}"),
+                })
+                .collect::<Vec<_>>();
+            let expected_cursor = SkillId {
+                namespace: "repo-a".to_string(),
+                name: format!("skill-{checked_count}"),
+            };
+            let expanded = app.list_table.expanded_keys().clone();
+            let assert_preserved = |app: &App| {
+                let checked = app
+                    .checked_inventory_rows()
+                    .into_iter()
+                    .map(|row| row.skill_id)
+                    .collect::<Vec<_>>();
+                assert_eq!(checked, expected_checked);
+                assert_eq!(
+                    app.selected_inventory_row().unwrap().skill_id,
+                    expected_cursor
+                );
+                assert_eq!(app.list_table.expanded_keys(), &expanded);
+            };
+
+            assert_preserved(&app);
+            for _ in 0..4 {
+                handle_key_with_preview_area(&mut app, key(KeyCode::Char(']')), 3, area).unwrap();
+            }
+            assert_eq!(app.agent_column_page, 4);
+            assert_preserved(&app);
+            assert!(app.input.is_empty());
+
+            handle_key_with_preview_area(
+                &mut app,
+                key(KeyCode::Char('[')),
+                3,
+                Rect::new(0, 0, 140, 12),
+            )
+            .unwrap();
+            assert_eq!(app.agent_column_page, 0);
+            assert_preserved(&app);
+            handle_key_with_preview_area(
+                &mut app,
+                key(KeyCode::Char(']')),
+                3,
+                Rect::new(0, 0, 140, 12),
+            )
+            .unwrap();
+            assert_eq!(app.agent_column_page, 1);
+            assert_preserved(&app);
+
+            handle_key_with_preview_area(&mut app, key(KeyCode::Left), 3, Rect::new(0, 0, 140, 12))
+                .unwrap();
+            assert!(app.selected_inventory_row().is_none());
+            handle_key_with_preview_area(
+                &mut app,
+                key(KeyCode::Right),
+                3,
+                Rect::new(0, 0, 140, 12),
+            )
+            .unwrap();
+            assert!(app.selected_inventory_row().is_some());
+        }
+    }
+
+    #[test]
     fn command_u_does_not_open_repository_update_review() {
         let repo_path = std::path::PathBuf::from("/repos/skills");
         let mut row = inventory_row("review");
@@ -662,6 +768,8 @@ mod tests {
     #[test]
     fn i_in_list_starts_import_for_selected_row_missing_exposures() {
         let mut app = test_app();
+        app.config.agents.get_mut("copilot").unwrap().enabled = true;
+        app.global_context = app.config.resolve_global_context().unwrap();
         app.mode = Mode::List;
         app.inventory = vec![inventory_row("one")];
         app.scan_results = vec![scan_result("repo-a/one")];

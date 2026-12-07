@@ -143,6 +143,7 @@ mod tests {
         config.skills.central_dir = repo.display().to_string();
         config.shared_targets.clear();
         for (id, agent) in &mut config.agents {
+            agent.enabled = matches!(id.as_str(), "claude" | "codex" | "copilot");
             let target = root.join(id);
             fs::create_dir_all(&target).unwrap();
             std::os::unix::fs::symlink(repo.join("old/code"), target.join("code")).unwrap();
@@ -464,6 +465,8 @@ mod tests {
                         &app.list_rows,
                         &app.list_table,
                         &app.scan_results,
+                        &app.global_context.agents,
+                        app.agent_column_page,
                     )
                 })
                 .unwrap();
