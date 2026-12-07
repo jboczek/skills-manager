@@ -1,14 +1,18 @@
 use std::fs;
 use std::path::PathBuf;
 
-use crate::constants::AGENT_COLUMNS;
 use crate::domain::{ConnectionKind, InventoryRow, Scope};
-use crate::inventory;
+use crate::inventory::{self, AgentTarget};
 
-pub fn render_inventory(rows: &[InventoryRow]) -> String {
+pub fn render_inventory(rows: &[InventoryRow], configured_agents: &[AgentTarget]) -> String {
     if rows.is_empty() {
         return "No skills found.".to_string();
     }
+
+    let agents = configured_agents
+        .iter()
+        .filter(|agent| agent.enabled)
+        .collect::<Vec<_>>();
 
     let skill_width = rows
         .iter()
@@ -35,26 +39,41 @@ pub fn render_inventory(rows: &[InventoryRow]) -> String {
         .unwrap_or(10)
         .max(10);
 
+    let mut widths = vec![skill_width, source_width];
+    widths.extend(agents.iter().map(|agent| agent.display_name.len().max(7)));
+    widths.extend([scope_width, connection_width]);
+
+    let mut header = vec!["SKILL".to_string(), "SOURCE".to_string()];
+    header.extend(agents.iter().map(|agent| agent.display_name.clone()));
+    header.extend(["SCOPE".to_string(), "CONNECTION".to_string()]);
+
     let mut lines = Vec::with_capacity(rows.len() + 1);
-    lines.push(format!(
-        "{:<skill_width$}  {:<source_width$}  {:<7}  {:<7}  {:<7}  {:<scope_width$}  {:<connection_width$}",
-        "SKILL", "SOURCE", "CLAUDE", "CODEX", "COPILOT", "SCOPE", "CONNECTION"
-    ));
+    lines.push(format_columns(&header, &widths));
 
     for row in rows {
-        lines.push(format!(
-            "{:<skill_width$}  {:<source_width$}  {:<7}  {:<7}  {:<7}  {:<scope_width$}  {:<connection_width$}",
-            skill_display(row),
-            source_display(row),
-            exposure_mark(row, AGENT_COLUMNS[0].0),
-            exposure_mark(row, AGENT_COLUMNS[1].0),
-            exposure_mark(row, AGENT_COLUMNS[2].0),
-            scope_display(row),
-            connection_display(row),
-        ));
+        let mut values = vec![skill_display(row), source_display(row)];
+        values.extend(
+            agents
+                .iter()
+                .map(|agent| exposure_mark(row, &agent.agent_id).to_string()),
+        );
+        values.extend([
+            scope_display(row).to_string(),
+            connection_display(row).to_string(),
+        ]);
+        lines.push(format_columns(&values, &widths));
     }
 
     lines.join("\n")
+}
+
+fn format_columns(values: &[String], widths: &[usize]) -> String {
+    values
+        .iter()
+        .zip(widths)
+        .map(|(value, width)| format!("{value:<width$}"))
+        .collect::<Vec<_>>()
+        .join("  ")
 }
 
 fn skill_display(row: &InventoryRow) -> String {
@@ -149,6 +168,7 @@ mod tests {
 
     use crate::constants::{AGENT_ID_CODEX, AGENT_ID_COPILOT};
     use crate::domain::{AgentId, SkillExposure, SkillId, SkillSource};
+    use crate::inventory::AgentTarget;
 
     use super::*;
 
@@ -193,7 +213,7 @@ mod tests {
             },
         ];
 
-        let output = render_inventory(&rows);
+        let output = render_inventory(&rows, &[]);
 
         assert!(output.contains("(1) repo-a/docs"), "{output}");
         assert!(output.contains("/tmp/repo-a-one"), "{output}");
@@ -229,12 +249,48 @@ mod tests {
             disambiguation_index: None,
         }];
 
-        let output = render_inventory(&rows);
+        let output = render_inventory(&rows, &[]);
 
         assert!(
             output.contains("/Users/alice/pgit/analystloop/.agents/skills/adx-intake"),
             "{output}"
         );
         assert!(output.contains("project-local"), "{output}");
+    }
+
+    #[test]
+    fn configured_agents_render_by_display_name_and_match_exposure_id() {
+        let row = InventoryRow {
+            skill_id: SkillId {
+                namespace: "repo".to_string(),
+                name: "skill".to_string(),
+            },
+            source: SkillSource {
+                repo_name: Some("repo".to_string()),
+                repo_path: None,
+                remote_url: None,
+            },
+            scope: Scope::Global,
+            exposures: vec![SkillExposure {
+                agent_id: AgentId("some_new_agent".to_string()),
+                path: PathBuf::from("/target/skill"),
+                connection: ConnectionKind::Symlink,
+            }],
+            disambiguation_index: None,
+        };
+        let agents = vec![AgentTarget {
+            agent_id: "some_new_agent".to_string(),
+            display_name: "Some New Agent".to_string(),
+            global_dir: None,
+            shared_target_dirs: vec![],
+            enabled: true,
+        }];
+
+        let output = render_inventory(&[row], &agents);
+        let mut lines = output.lines();
+        let header = lines.next().unwrap();
+        let row = lines.next().unwrap();
+        assert_eq!(header.find("Some New Agent"), row.find('✓'), "{output}");
+        assert!(!output.contains("CLAUDE"), "{output}");
     }
 }

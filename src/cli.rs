@@ -63,12 +63,28 @@ pub struct ConfigArgs {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Subcommand)]
 pub enum ConfigSubcommand {
-    /// Initialize config file with defaults (does not overwrite existing).
-    Init,
+    /// Initialize the user config (preserves an existing file unless forced).
+    Init {
+        /// Replace any existing config with the minimal starter.
+        #[arg(long)]
+        force: bool,
+    },
     /// Print the resolved config file path.
     Path,
-    /// Print the current configuration.
-    Show,
+    /// Open the saved config in its associated application or configured editor.
+    Edit,
+    /// Print saved config by default, or choose an effective or defaults view.
+    Show {
+        /// Print the saved TOML exactly as stored (same as the default view).
+        #[arg(long, conflicts_with_all = ["effective", "defaults"])]
+        user: bool,
+        /// Print validated resolved settings, including inherited defaults.
+        #[arg(long, conflicts_with_all = ["user", "defaults"])]
+        effective: bool,
+        /// Print the current bundled defaults from code.
+        #[arg(long, conflicts_with_all = ["user", "effective"])]
+        defaults: bool,
+    },
 }
 
 #[cfg(test)]
@@ -87,7 +103,7 @@ mod tests {
             ])
             .is_ok()
         );
-        assert!(Cli::try_parse_from(["skills-manager", "import-repo"]).is_err());
+        assert!(Cli::try_parse_from(["skills-manager", "import-repo",]).is_err());
     }
 
     #[test]
@@ -100,6 +116,115 @@ mod tests {
                 "https://example.com/org/skills.git",
             ])
             .is_err()
+        );
+    }
+
+    #[test]
+    fn config_flags_are_limited_to_init_and_show_views() {
+        assert!(
+            Cli::try_parse_from([
+                "skills-manager",
+                "config",
+                "--config",
+                "/tmp/config.toml",
+                "init",
+                "--force",
+            ])
+            .is_ok()
+        );
+        assert!(
+            Cli::try_parse_from([
+                "skills-manager",
+                "config",
+                "--config",
+                "/tmp/config.toml",
+                "show",
+                "--effective",
+            ])
+            .is_ok()
+        );
+        assert!(
+            Cli::try_parse_from([
+                "skills-manager",
+                "config",
+                "--config",
+                "/tmp/config.toml",
+                "show",
+                "--user",
+            ])
+            .is_ok()
+        );
+        assert!(
+            Cli::try_parse_from([
+                "skills-manager",
+                "config",
+                "--config",
+                "/tmp/config.toml",
+                "show",
+                "--defaults",
+            ])
+            .is_ok()
+        );
+        assert!(
+            Cli::try_parse_from([
+                "skills-manager",
+                "config",
+                "--config",
+                "/tmp/config.toml",
+                "show",
+                "--user",
+                "--defaults",
+            ])
+            .is_err()
+        );
+        assert!(
+            Cli::try_parse_from([
+                "skills-manager",
+                "config",
+                "--config",
+                "/tmp/config.toml",
+                "show",
+                "--user",
+                "--effective",
+            ])
+            .is_err()
+        );
+        assert!(
+            Cli::try_parse_from([
+                "skills-manager",
+                "config",
+                "--config",
+                "/tmp/config.toml",
+                "show",
+                "--effective",
+                "--defaults",
+            ])
+            .is_err()
+        );
+        assert!(
+            Cli::try_parse_from([
+                "skills-manager",
+                "config",
+                "--config",
+                "/tmp/config.toml",
+                "show",
+                "--force",
+            ])
+            .is_err()
+        );
+        assert!(
+            Cli::try_parse_from([
+                "skills-manager",
+                "config",
+                "--config",
+                "/tmp/config with spaces.toml",
+                "edit",
+            ])
+            .is_ok()
+        );
+        assert!(
+            Cli::try_parse_from(["skills-manager", "config", "--config=-name.toml", "edit"])
+                .is_ok()
         );
     }
 }

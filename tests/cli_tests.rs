@@ -43,6 +43,46 @@ fn config_bin_with_home(home: &TempDir) -> Command {
     cmd
 }
 
+fn assert_minimal_starter_config(contents: &str) {
+    let config: toml::Value = toml::from_str(contents).expect("starter is valid TOML");
+    let root = config.as_table().expect("starter has a root table");
+    assert_eq!(root.len(), 2, "unexpected top-level sections: {root}");
+
+    let skills = root
+        .get("skills")
+        .and_then(toml::Value::as_table)
+        .expect("starter has skills settings");
+    assert_eq!(skills.len(), 2, "unexpected skills fields: {skills}");
+    assert_eq!(
+        skills.get("central_dir").and_then(toml::Value::as_str),
+        Some("~/skills")
+    );
+    assert_eq!(
+        skills
+            .get("scan_parent_dirs")
+            .and_then(toml::Value::as_array)
+            .map(Vec::len),
+        Some(0)
+    );
+
+    let agents = root
+        .get("agents")
+        .and_then(toml::Value::as_table)
+        .expect("starter has agents");
+    assert_eq!(agents.len(), 2, "unexpected starter agents: {agents}");
+    for agent_id in ["claude", "codex"] {
+        let agent = agents
+            .get(agent_id)
+            .and_then(toml::Value::as_table)
+            .unwrap_or_else(|| panic!("starter is missing {agent_id}"));
+        assert_eq!(agent.len(), 1, "unexpected fields for {agent_id}: {agent}");
+        assert_eq!(
+            agent.get("enabled").and_then(toml::Value::as_bool),
+            Some(true)
+        );
+    }
+}
+
 #[test]
 fn config_bin_with_home_isolates_xdg_config_home() {
     let home = TempDir::new().unwrap();
@@ -84,6 +124,40 @@ fn config_path_prints_a_path() {
 }
 
 #[test]
+fn config_edit_missing_file_and_directory_fail_without_creating_files() {
+    let home = TempDir::new().unwrap();
+    let missing = home.path().join("missing config.toml");
+    let missing_output = config_bin_with_home(&home)
+        .args(["config", "--config"])
+        .arg(&missing)
+        .arg("edit")
+        .output()
+        .expect("config edit with a missing file runs");
+
+    assert!(!missing_output.status.success());
+    let missing_error = String::from_utf8_lossy(&missing_output.stderr);
+    assert!(missing_error.contains("config init"), "{missing_error}");
+    assert!(!missing.exists());
+
+    let directory = home.path().join("config directory");
+    fs::create_dir(&directory).unwrap();
+    let directory_output = config_bin_with_home(&home)
+        .args(["config", "--config"])
+        .arg(&directory)
+        .arg("edit")
+        .output()
+        .expect("config edit with a directory runs");
+
+    assert!(!directory_output.status.success());
+    let directory_error = String::from_utf8_lossy(&directory_output.stderr);
+    assert!(
+        directory_error.contains("is a directory"),
+        "{directory_error}"
+    );
+    assert_eq!(fs::read_dir(&directory).unwrap().count(), 0);
+}
+
+#[test]
 fn config_init_creates_config_file() {
     let home = TempDir::new().unwrap();
     let output = config_bin_with_home(&home)
@@ -96,6 +170,15 @@ fn config_init_creates_config_file() {
     assert!(
         stdout.contains("Created config"),
         "expected 'Created config' message, got: {stdout}"
+    );
+
+    let config_text = fs::read_to_string(config_path_for_home(&home)).unwrap();
+    assert_minimal_starter_config(&config_text);
+    assert!(
+        config_text.contains(
+            "https://github.com/jboczek/skills-manager/blob/main/docs/features/configuration.md"
+        ),
+        "{config_text}"
     );
 }
 
@@ -122,10 +205,54 @@ fn config_init_twice_does_not_overwrite() {
 }
 
 #[test]
-fn config_show_when_no_file_prints_hint() {
+fn config_init_preserves_existing_bytes() {
     let home = TempDir::new().unwrap();
+    let path = config_path_for_home(&home);
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    let original = "# keep these bytes exactly\n[skills]\ncentral_dir = \"~/custom\"\n";
+    fs::write(&path, original).unwrap();
+
+    config_bin_with_home(&home)
+        .args(["config", "init"])
+        .output()
+        .expect("plain init runs");
+
+    assert_eq!(fs::read_to_string(path).unwrap(), original);
+}
+
+#[test]
+fn config_init_force_replaces_invalid_config_at_explicit_path() {
+    let home = TempDir::new().unwrap();
+    let path = home.path().join("isolated-config.toml");
+    fs::write(&path, "not valid toml [[[\n").unwrap();
+
     let output = config_bin_with_home(&home)
-        .args(["config", "show"])
+        .args([
+            "config",
+            "--config",
+            path.to_str().unwrap(),
+            "init",
+            "--force",
+        ])
+        .output()
+        .expect("force init runs");
+
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let config_text = fs::read_to_string(path).unwrap();
+    assert_minimal_starter_config(&config_text);
+    assert!(!config_text.contains("not valid toml"), "{config_text}");
+}
+
+#[test]
+fn config_show_when_no_file_prints_init_hint() {
+    let home = TempDir::new().unwrap();
+    let path = home.path().join("missing-config.toml");
+    let output = config_bin_with_home(&home)
+        .args(["config", "--config", path.to_str().unwrap(), "show"])
         .output()
         .expect("config show runs");
 
@@ -133,7 +260,61 @@ fn config_show_when_no_file_prints_hint() {
     let stdout = String::from_utf8(output.stdout).unwrap();
     assert!(
         stdout.contains("config init"),
+        "expected init hint: {stdout}"
+    );
+    assert!(!path.exists(), "config show must not create a config file");
+}
+
+#[test]
+fn config_show_effective_without_file_prints_defaults_without_creating_file() {
+    let home = TempDir::new().unwrap();
+    let path = home.path().join("missing-config.toml");
+    let output = config_bin_with_home(&home)
+        .args([
+            "config",
+            "--config",
+            path.to_str().unwrap(),
+            "show",
+            "--effective",
+        ])
+        .output()
+        .expect("effective config view runs without a file");
+
+    assert!(output.status.success());
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    let effective: skills_manager::config::Config =
+        toml::from_str(&stdout).expect("effective output is complete config TOML");
+    assert_eq!(effective, skills_manager::config::Config::default_config());
+    assert!(
+        !path.exists(),
+        "config show --effective must not create a config file"
+    );
+}
+
+#[test]
+fn config_show_user_when_no_file_prints_init_hint() {
+    let home = TempDir::new().unwrap();
+    let path = home.path().join("missing-config.toml");
+    let output = config_bin_with_home(&home)
+        .args([
+            "config",
+            "--config",
+            path.to_str().unwrap(),
+            "show",
+            "--user",
+        ])
+        .output()
+        .expect("config show --user runs");
+
+    assert!(output.status.success());
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    assert!(
+        stdout.contains("config init"),
         "expected hint to run 'config init', got: {stdout}"
+    );
+    assert!(
+        !path.exists(),
+        "config show --user must not create a config file"
     );
 }
 
@@ -146,6 +327,9 @@ fn config_show_after_init_prints_toml() {
         .output()
         .expect("init runs");
 
+    let config_text = fs::read_to_string(config_path_for_home(&home)).unwrap();
+    assert_minimal_starter_config(&config_text);
+
     let output = config_bin_with_home(&home)
         .args(["config", "show"])
         .output()
@@ -153,15 +337,89 @@ fn config_show_after_init_prints_toml() {
 
     assert!(output.status.success());
     let stdout = String::from_utf8(output.stdout).unwrap();
+    assert_eq!(stdout, config_text);
+}
+
+#[test]
+fn config_show_saved_views_print_toml_verbatim_and_defaults_work_without_a_file() {
+    let home = TempDir::new().unwrap();
+    let path = home.path().join("isolated-config.toml");
+    let user_toml = "# only my override\n[agents.claude]\nenabled = false\n\n[unclosed\n";
+    fs::write(&path, user_toml).unwrap();
+
+    let default_output = config_bin_with_home(&home)
+        .args(["config", "--config", path.to_str().unwrap(), "show"])
+        .output()
+        .expect("default config view runs");
+    assert!(default_output.status.success());
+    assert_eq!(String::from_utf8(default_output.stdout).unwrap(), user_toml);
+
+    let user_output = config_bin_with_home(&home)
+        .args([
+            "config",
+            "--config",
+            path.to_str().unwrap(),
+            "show",
+            "--user",
+        ])
+        .output()
+        .expect("user config view runs");
+    assert!(user_output.status.success());
+    assert_eq!(String::from_utf8(user_output.stdout).unwrap(), user_toml);
+
+    let defaults_path = home.path().join("missing-config.toml");
+    let defaults_output = config_bin_with_home(&home)
+        .args([
+            "config",
+            "--config",
+            defaults_path.to_str().unwrap(),
+            "show",
+            "--defaults",
+        ])
+        .output()
+        .expect("defaults view runs without a config file");
+    assert!(defaults_output.status.success());
+    let defaults = String::from_utf8(defaults_output.stdout).unwrap();
+    let defaults: skills_manager::config::Config =
+        toml::from_str(&defaults).expect("defaults output is complete config TOML");
+    assert_eq!(defaults, skills_manager::config::Config::default_config());
     assert!(
-        stdout.contains("[skills]"),
-        "expected TOML output with [skills], got: {stdout}"
+        !defaults_path.exists(),
+        "--defaults must not create a config file"
     );
-    assert!(
-        !stdout.contains("[preferences]"),
-        "unexpected [preferences] section"
-    );
-    assert!(stdout.contains("claude"), "expected claude agent in output");
+}
+
+#[test]
+fn config_show_effective_view_resolves_partial_overrides() {
+    let home = TempDir::new().unwrap();
+    let path = home.path().join("isolated-config.toml");
+    fs::write(
+        &path,
+        "[agents.codex]\nenabled = false\nshared_target_ids = []\n",
+    )
+    .unwrap();
+
+    let output = config_bin_with_home(&home)
+        .args([
+            "config",
+            "--config",
+            path.to_str().unwrap(),
+            "show",
+            "--effective",
+        ])
+        .output()
+        .expect("effective config view runs");
+    assert!(output.status.success());
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    let effective: skills_manager::config::Config =
+        toml::from_str(&stdout).expect("effective output is complete config TOML");
+    assert_eq!(effective.agents.len(), 27);
+    assert_eq!(effective.agents["claude"].display_name, "Claude");
+    assert_eq!(effective.agents["claude"].global_dir, "~/.claude/skills");
+    assert_eq!(effective.agents["codex"].display_name, "Codex");
+    assert_eq!(effective.agents["codex"].global_dir, "~/.codex/skills");
+    assert!(!effective.agents["codex"].enabled);
+    assert!(effective.agents["codex"].shared_target_ids.is_empty());
 }
 
 #[test]
@@ -262,6 +520,123 @@ fn skills_manager_list_with_empty_targets_prints_no_skills() {
     assert!(
         stdout.contains("No skills found."),
         "unexpected stdout: {stdout}"
+    );
+}
+
+#[test]
+fn custom_agent_is_listed_and_used_by_import_and_remove_plans() {
+    let home = TempDir::new().unwrap();
+    let sources = home.path().join("sources");
+    let skill = sources.join("some-skill");
+    let target = home.path().join("some-new-agent-skills");
+    let shared_target = home.path().join("shared-skills");
+    let shared_exposure = shared_target.join("shared-skill");
+    fs::create_dir_all(&skill).unwrap();
+    fs::write(skill.join("SKILL.md"), "# Some skill").unwrap();
+    fs::create_dir_all(&shared_exposure).unwrap();
+    fs::write(shared_exposure.join("SKILL.md"), "# Shared skill").unwrap();
+
+    let mut config = skills_manager::config::Config::default_config();
+    config.skills.central_dir = sources.to_string_lossy().into_owned();
+    for agent in config.agents.values_mut() {
+        agent.enabled = false;
+        agent.shared_target_ids.clear();
+    }
+    config.shared_targets.insert(
+        "some_shared".to_string(),
+        skills_manager::config::SharedTargetConfig {
+            display_name: "Shared skills".to_string(),
+            global_dir: Some(shared_target.to_string_lossy().into_owned()),
+            project_dir: None,
+            enabled: true,
+        },
+    );
+    config.agents.insert(
+        "some_new_agent".to_string(),
+        skills_manager::config::AgentConfig {
+            display_name: "Some New Agent".to_string(),
+            global_dir: target.to_string_lossy().into_owned(),
+            project_dir: None,
+            enabled: true,
+            shared_target_ids: vec!["some_shared".to_string()],
+        },
+    );
+
+    let exposed = target.join("some-skill");
+    fs::create_dir_all(&exposed).unwrap();
+    fs::write(exposed.join("SKILL.md"), "# Some skill").unwrap();
+    write_config(&home, &config);
+
+    let listed = config_bin_with_home(&home)
+        .args(["list"])
+        .output()
+        .expect("list runs");
+    assert!(listed.status.success());
+    let stdout = String::from_utf8(listed.stdout).unwrap();
+    let header = stdout
+        .lines()
+        .find(|line| line.contains("Some New Agent"))
+        .unwrap();
+    let row = stdout
+        .lines()
+        .find(|line| line.contains("some-skill"))
+        .unwrap();
+    assert_eq!(header.find("Some New Agent"), row.find('✓'), "{stdout}");
+    let shared_row = stdout
+        .lines()
+        .find(|line| line.contains("shared-skill"))
+        .unwrap();
+    assert_eq!(
+        header.find("Some New Agent"),
+        shared_row.find('✓'),
+        "{stdout}"
+    );
+
+    fs::remove_dir_all(&exposed).unwrap();
+    let imported = config_bin_with_home(&home)
+        .args(["import", "some-skill", "--to", "some_new_agent"])
+        .output()
+        .expect("import runs");
+    assert!(!imported.status.success());
+    let import_stdout = String::from_utf8(imported.stdout).unwrap();
+    assert!(import_stdout.contains("Expose"), "{import_stdout}");
+    assert!(import_stdout.contains("Some New Agent"), "{import_stdout}");
+    assert!(
+        import_stdout.contains(&target.display().to_string()),
+        "{import_stdout}"
+    );
+
+    fs::create_dir_all(&exposed).unwrap();
+    fs::write(exposed.join("SKILL.md"), "# Some skill").unwrap();
+    let removed = config_bin_with_home(&home)
+        .args(["remove", "some-skill", "--from", "some_new_agent"])
+        .output()
+        .expect("remove runs");
+    assert!(!removed.status.success());
+    let remove_stdout = String::from_utf8(removed.stdout).unwrap();
+    assert!(
+        remove_stdout.contains("DELETE physical copy"),
+        "{remove_stdout}"
+    );
+    assert!(remove_stdout.contains("Some New Agent"), "{remove_stdout}");
+    assert!(
+        remove_stdout.contains(&target.display().to_string()),
+        "{remove_stdout}"
+    );
+
+    let removed_shared = config_bin_with_home(&home)
+        .args(["remove", "shared-skill", "--from", "some_new_agent"])
+        .output()
+        .expect("shared remove runs");
+    assert!(!removed_shared.status.success());
+    let shared_remove_stdout = String::from_utf8(removed_shared.stdout).unwrap();
+    assert!(
+        shared_remove_stdout.contains("Some New Agent"),
+        "{shared_remove_stdout}"
+    );
+    assert!(
+        shared_remove_stdout.contains(&shared_target.display().to_string()),
+        "{shared_remove_stdout}"
     );
 }
 
@@ -444,9 +819,9 @@ confirm_physical_delete = true
     .unwrap();
 
     let output = config_bin_with_home(&home)
-        .args(["config", "show"])
+        .args(["config", "show", "--effective"])
         .output()
-        .expect("config show runs");
+        .expect("effective config view runs");
 
     assert!(output.status.success());
     let stdout = String::from_utf8(output.stdout).unwrap();
@@ -577,6 +952,7 @@ fn skills_manager_list_includes_global_agents_skills_with_existing_config() {
     fs::write(shared_skill.join("SKILL.md"), "# Global shared skill").expect("write skill file");
 
     let mut config = skills_manager::config::Config::default_config();
+    config.agents.get_mut("copilot").unwrap().enabled = true;
     config.skills.central_dir = home
         .path()
         .join("missing-sources")
@@ -784,6 +1160,7 @@ fn skills_manager_lists_project_local_exposure_but_refuses_to_remove_it() {
     fs::write(project_skill.join("SKILL.md"), "# ADX intake").unwrap();
 
     let mut config = skills_manager::config::Config::default_config();
+    config.agents.get_mut("copilot").unwrap().enabled = true;
     config.skills.central_dir = home
         .path()
         .join("missing-central")

@@ -17,6 +17,6 @@ pub fn run() -> Result<()> {
     let config = Config::load_from(&path)?;
     let context = config.resolve_global_context()?;
     let rows = helpers::fresh_global_inventory(&context)?;
-    println!("{}", output::render_inventory(&rows));
+    println!("{}", output::render_inventory(&rows, &context.agents));
     Ok(())
 }

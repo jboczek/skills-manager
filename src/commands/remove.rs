@@ -140,7 +140,7 @@ pub fn run(args: RemoveArgs) -> Result<()> {
     }
 
     let refreshed = helpers::fresh_global_inventory(&context)?;
-    println!("{}", output::render_inventory(&refreshed));
+    println!("{}", output::render_inventory(&refreshed, &context.agents));
     Ok(())
 }
 
