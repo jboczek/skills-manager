@@ -5,17 +5,18 @@ This guide is for AI coding agents working in this repository. Use it to find th
 ## Documentation Map
 
 - `docs/bigpicture.md`: high-level application context. It should explain what the application does, what problem it solves, and the broad product direction. If this file is missing or outdated, suggest creating or updating it with the `big-picture` skill.
-- `docs/roadmap.md`: planned versions and the PRDs expected in each version. Link to PRDs when they exist. If this file is missing or outdated, suggest creating or updating it with the `roadmap` skill.
+- `docs/roadmap.md`: planned versions and their status. Link to PRDs when they exist; suggest updating it if it is missing or outdated.
 - `docs/features/`: durable feature documentation for implemented behavior. A feature doc may describe behavior delivered across several PRDs.
 - `docs/changelog.md`: short reverse-chronological log of changes.
-- `docs/adrs/`: architectural decision records for important technical trade-offs. Use when a decision is too detailed for a PRD but important enough to document.
+- `docs/adr/`: architectural decision records for important technical trade-offs. Use when a decision is too detailed for a PRD but important enough to document.
+- `docs/agents/`: research on repository agent instructions.
 
 ## Maintenance Rules
 
 After completing implementation and docs change:
 
 - Update the relevant feature doc in `docs/features/` so it reflects the implemented behavior.
-- Update the relevant ADR in `docs/adrs/` if a significant architectural decision has been made.
+- Update the relevant ADR in `docs/adr/` if a significant architectural decision has been made.
 - If no matching feature doc exists, suggest creating one and create it when the user asks or the task clearly requires it.
 - Add a short entry near the top of `docs/changelog.md`.
 

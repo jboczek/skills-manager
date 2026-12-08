@@ -177,7 +177,7 @@ impl Config {
         }
         let overrides: ConfigOverrides =
             toml::from_str(content).map_err(|e| anyhow::anyhow!("config parse error: {e}"))?;
-        overrides.resolve()
+        overrides.resolve(value.get("agents").is_some())
     }
 
     pub fn load_from(path: &Path) -> anyhow::Result<Self> {
@@ -298,12 +298,12 @@ impl Config {
         let defaults = Self::default_config();
         let central_dir = toml::Value::String(defaults.skills.central_dir).to_string();
         format!(
-            "# Omitted built-in settings inherit code defaults; list values replace defaults.\n# See https://github.com/jboczek/skills-manager/blob/main/docs/features/configuration.md for all overrides.\n\n[skills]\nimport_dir = {central_dir}\nadditional_scan_dirs = []\n\n[agents.claude]\nenabled = {}\n\n[agents.codex]\nenabled = {}\n",
+            "# Omitted fields inherit defaults; omitted agents are disabled when agents are listed.\n# See https://github.com/jboczek/skills-manager/blob/main/docs/features/configuration.md for all overrides.\n\n[skills]\nimport_dir = {central_dir}\nadditional_scan_dirs = []\n\n[agents.claude]\nenabled = {}\n\n[agents.codex]\nenabled = {}\n",
             defaults.agents["claude"].enabled, defaults.agents["codex"].enabled
         )
     }
 
-    fn write_new_contents(path: &Path, contents: &str) -> anyhow::Result<WriteOutcome> {
+    pub(crate) fn write_new_contents(path: &Path, contents: &str) -> anyhow::Result<WriteOutcome> {
         ensure_parent(path)?;
         match std::fs::OpenOptions::new()
             .write(true)
@@ -336,7 +336,7 @@ impl Config {
 }
 
 impl ConfigOverrides {
-    fn resolve(self) -> anyhow::Result<Config> {
+    fn resolve(self, explicit_agents: bool) -> anyhow::Result<Config> {
         if self.shared_targets.contains_key("agents")
             || self.agents.values().any(|agent| {
                 agent
@@ -350,6 +350,13 @@ impl ConfigOverrides {
             );
         }
         let mut config = Config::default_config();
+        if explicit_agents {
+            for (id, agent) in &mut config.agents {
+                if !self.agents.contains_key(id) {
+                    agent.enabled = false;
+                }
+            }
+        }
 
         if let Some(central_dir) = self.skills.central_dir {
             config.skills.central_dir = central_dir;

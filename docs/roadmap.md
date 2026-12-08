@@ -4,15 +4,14 @@
 
 This roadmap turns the Skills Manager product direction into sequenced build slices. The product should become a terminal-first skill exposure manager: one local interface for seeing which skills exist, where they came from, which agents can use them, and what filesystem changes will happen before an import or removal is applied.
 
-V1 proves the core local workflow. V2 removes current-directory-dependent behavior and adds managed remote imports and migration before any context-budget or sharing work.
+V1 delivered the core local workflow. V2 removed current-directory-dependent behavior and added managed remote imports; migration remains planned. Context-budget estimates have since shipped, while sharing remains future work.
 
-V1 PRDs live under —, V2 PRDs live under —, and both are linked from their roadmap items below.
+The original PRD files are no longer maintained in this repository. Current behavior is documented in [feature guides](features/).
 
 ## Source Context
 
 - `docs/bigpicture.md`
-- `docs/interview.md`
-- `docs/skills_manager_rust_guidelines.md`
+- `docs/features/`
 - Current repository state: Rust CLI/TUI crate with configuration, source scanning, inventory/list, safe import/remove plans, human-readable CLI workflow, and source-grouped assistant-style TUI tables implemented.
 
 ## Roadmap Principles
@@ -64,7 +63,7 @@ Create the first usable Rust CLI/TUI that can discover skills, show effective av
 
 - **Type:** Capability
 - **Outcome:** Users can discover available skills in configured source locations without changing the filesystem.
-- **Description:** Scan `central_dir` and configured parent directories for `SKILL.md`, preserve nested hierarchy, resolve repository roots, and derive origin from `git remote`.
+- **Description:** Scan `import_dir` and `additional_scan_dirs` for `SKILL.md`, preserve nested hierarchy, resolve repository roots, and derive origin from `git remote`.
 - **Why now:** Import selection only works if the app can reliably find candidate skills first.
 - **Dependencies:** 001, 002.
 - **Validation signal:** `skills-manager scan` finds single-skill, multi-skill, and nested-skill repositories in temp filesystem tests.
@@ -141,10 +140,10 @@ Create the first usable Rust CLI/TUI that can discover skills, show effective av
 
 - **Type:** UX
 - **Outcome:** Users browse exposures and available discoveries in one filterable TUI table.
-- **Description:** Make `/list` the sole TUI browser, add Full, Only exposed, and Only discovered not applied views, and keep discovery rows typed so they can be imported but never removed or batch-selected.
+- **Description:** Make `/list` the sole TUI browser and keep discovery rows typed so they can be imported but never removed. Subsequent work added batch selection and the Only broken view.
 - **Why now:** Separate scan and list views forced users to reconcile two representations of the same skill ecosystem.
 - **Dependencies:** 004, 007, 011.
-- **Validation signal:** `/list` de-duplicates discovered skills against real canonical exposures, Tab cycles the three views, discovery rows use the seven existing columns, and refresh retains matching selection and expansion.
+- **Validation signal:** `/list` de-duplicates discoveries against real exposures, Tab cycles the available views, and refresh retains matching selection and expansion. See the [TUI guide](features/assistant-style-tui-shell.md) for current behavior.
 - **Status:** Done.
 - **Notes / risks:** Standalone `skills-manager list` and `skills-manager scan` remain separate CLI contracts; only the interactive TUI is unified.
 
@@ -203,7 +202,7 @@ Make Skills Manager independent of the launch directory and reduce manual source
 ### 015 - Sparse config overrides and reset
 
 - **Type:** Capability
-- **Outcome:** Users can keep concise config files while inheriting catalog defaults and intentionally reset to a minimal starter.
+- **Outcome:** Users can keep concise config files while inheriting catalog defaults and intentionally reset to first-run setup.
 - **Description:** Resolve field-level user overrides over in-code defaults, expose saved/effective/default config views, and add `config init --force` without automatic migration.
 - **Why now:** The 27-entry harness catalog made full generated configs hard to edit and inspect; sparse overrides keep defaults centralized while preserving explicit user settings.
 - **Dependencies:** 002, PRD-014 (harness catalog).
@@ -278,7 +277,7 @@ Turn Skills Manager from a local exposure utility into a durable control plane f
 - **Why now:** V1 explicitly avoids package-manager behavior; this becomes useful only after users rely on central source repositories.
 - **Dependencies:** 009.
 - **Validation signal:** Users can identify stale or locally modified skill sources before sharing or migrating setups.
-- **Notes / risks:** This can pull the product toward full version management; keep it informational until demand is proven.
+- **Notes / risks:** Upstream update checks and confirmed fast-forward updates are available in the TUI; broader branch and dirty-state visibility remains future work. See [Git source import](features/git-source-import.md). This can pull the product toward full version management; keep broader health reporting focused.
 
 ### Version Validation
 
@@ -293,8 +292,7 @@ V3 works if Skills Manager becomes the trusted local place to curate, audit, and
 ## Later / Parking Lot
 
 - Stable machine-readable JSON output for automation use cases.
-- Support for harnesses outside the built-in catalog.
-- CI, release automation, Homebrew tap, WinGet, and installer scripts after the local V1 workflow is proven.
+- Additional distribution methods such as WinGet and installer scripts.
 - Rich config editing inside the TUI.
 - Workspace split into multiple crates if the single crate becomes a maintenance problem.
 
@@ -309,12 +307,12 @@ V3 works if Skills Manager becomes the trusted local place to curate, audit, and
 | 005 | Human-readable CLI workflow | V1 | — | Medium | Done | 002, 003, 004, 006 for mutations |
 | 006 | Safe import and removal plans | V1 | — | High | Done | 004 |
 | 007 | Assistant-style TUI shell | V1 | — | High | Done | 004, 005, 006 |
-| 008 | Global execution context | V2 | — | High | Planned | 004, 006, 007 |
+| 008 | Global execution context | V2 | — | High | Done | 004, 006, 007 |
 | 009 | Git URL import into managed source directory | V2 | — | Medium | Done | 003, 006, 008 |
 | 010 | Manual install migration | V2 | — | Medium | Planned | 004, 006, 008 |
 | 011 | Assistant-style TUI table actions | V1 | — | Medium | Done | 006, 007 |
 | 007 v4 | Unified TUI list view | V1 | — | Medium | Done | 004, 007, 011 |
-| 012 | Context budget visibility | V3 | — | Low | Parking lot | 004, 007 |
+| 012 | Context budget visibility | V3 | — | Low | Done | 004, 007 |
 | 013 | Shareable setup profiles | V3 | — | Low | Parking lot | 008, 009, 010 |
 | 014 | Repository health and update awareness | V3 | — | Low | Parking lot | 009 |
 | 015 | Sparse config overrides and reset | V2 | — | Medium | Done | 002, PRD-014 (harness catalog) |

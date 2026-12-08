@@ -42,6 +42,7 @@ config
 /config
 help
 /help
+/update
 quit
 /quit
 q
@@ -49,7 +50,10 @@ q
 
 Unknown commands keep the user in the shell and show an error message with a help hint.
 
-The slash suggestion menu lists `/list`, `/import_repo [URL]`, `/config`, `/help`, and `/quit`. `/config` opens the saved file through the OS association, then the configured editor fallback; the TUI restores its terminal and current screen afterward. `/import_repo` without an argument opens the repository URL form; with an argument it opens the preview. `Tab` completes the selected command suggestion, `Enter` submits it, and `Esc` cancels. An invalid URL or acquisition failure returns to the editable URL field. `/source_add` is removed without an alias. Import and remove of individual skills remain table actions; `/import` and `/remove` guide users to those row shortcuts.
+The slash suggestion menu lists `/list`, `/import_repo [URL]`, `/config`, `/help`, `/update`, and `/quit`. `/config` opens the saved file through the OS association, then the configured editor fallback; the TUI restores its terminal and current screen afterward. `/import_repo` without an argument opens the repository URL form; with an argument it opens the preview. `Tab` completes the selected command suggestion, `Enter` submits it, and `Esc` cancels. An invalid URL or acquisition failure returns to the editable URL field. `/source_add` is removed without an alias. Import and remove of individual skills remain table actions; `/import` and `/remove` guide users to those row shortcuts.
+
+`/update` installs the latest Homebrew version and restarts the app. See
+[Homebrew distribution](homebrew-distribution.md#in-app-updates) for details.
 
 ## Modes
 
@@ -60,7 +64,7 @@ After the inventory is loaded, the status feed adds an `Estimated tokens
 
 List mode is the sole TUI browser. `/list` refreshes one source catalog and its exposure inventory, then opens Full with one collapsed group per repository. Full contains every real global or project-local inventory row plus each discovered source skill with no real exposure. A discovered source is de-duplicated only by canonical source identity; exposure scope and agent availability are never inferred from its path.
 
-Global exposure rows are grouped by source repository; project-local rows are grouped by their containing project. Expanding a group reveals privacy-safe source paths. Agent columns follow enabled configured agents and their display names. A discovery-only row renders `-` for each agent and scope, and `not exposed` for connection. At most four harness columns are visible; `[` and `]` page through additional enabled agents while Left and Right continue source-group navigation. Tab cycles Full, Only exposed, and Only discovered not applied. Skill and source columns shrink responsively so a harness remains readable in a narrow terminal. The complete fixed paths and source links are in the [harness catalog](harness-catalog.md).
+Global exposure rows are grouped by source repository; project-local rows are grouped by their containing project. Expanding a group reveals privacy-safe source paths. Agent columns follow enabled configured agents and their display names. A discovery-only row renders `-` for each agent and scope, and `not exposed` for connection. At most four harness columns are visible; `[` and `]` page through additional enabled agents while Left and Right continue source-group navigation. Tab cycles Full, Only exposed, Only discovered not applied, and Only broken. Skill and source columns shrink responsively so a harness remains readable in a narrow terminal. The complete fixed paths and source links are in the [harness catalog](harness-catalog.md).
 
 Repository-backed groups use the canonical repository root as identity. Repositories with the same folder name remain separate and receive distinguishing safe path context. Unresolved sources use their privacy-safe source container as identity, so unrelated `unknown` rows are not merged. Display labels omit standard home-directory prefixes and user names.
 
@@ -88,9 +92,11 @@ The implemented V1 key behavior is:
 - `Right`: expand a collapsed source group, or select the first child of an expanded group
 - `Left`: select a skill's parent source group, or collapse an expanded group
 - `/`: open slash command suggestions from an empty prompt
-- `Tab`: cycle Full, Only exposed, and Only discovered not applied when the prompt is empty and the command menu is closed
-- `i`: import the selected discovery skill, or import missing enabled-agent exposures from a selected global list skill
-- `x`: remove a selected global list skill exposure, or choose which exposure to remove when a row has multiple
+- `Tab`: cycle Full, Only exposed, Only discovered not applied, and Only broken when the prompt is empty and the command menu is closed
+- `Space`: check or uncheck skill rows for batch actions
+- `i`: import selected or checked discovery skills, or add missing enabled-agent exposures for global skills
+- `x`: remove selected or checked global exposures, choosing exposures when needed
+- `F`: review repairs for checked broken global skills, or the cursor row when nothing is checked
 - `r`: refresh the active list while retaining its filter and matching selection/group expansion
 - `u` when an update is present: review missing commits for the selected repository and confirm its update
 - `[` / `]`: page backward or forward when enabled harness columns do not all fit
@@ -98,7 +104,21 @@ The implemented V1 key behavior is:
 
 All source groups start collapsed. Refresh preserves expansion for source identities that still exist, and resize events keep the selected visible row within the viewport. Pressing `i` or `x` on a group row asks the user to select a skill inside the group.
 
-Space checks only exposed rows for existing batch actions. Discovery-only rows cannot be checked or removed; `i` sends them through the existing staged import flow.
+Discovery-only rows can be checked for batch import but cannot be removed.
+For `i`, `x`, and `F`, checked rows take precedence over the cursor; only when
+nothing is checked does the action use the cursor row. Ineligible checks never
+redirect an action to an unchecked cursor row. Import and remove reject
+project-local checks; repair ignores healthy and project-local checks.
+
+### Broken global skills
+
+A red `!` marks repositories with broken global links. Broken rows are red and
+distinguish `broken (folder changed)` from `broken (removed)`. Press `F` to
+resolve replacement choices and review one combined repair or removal plan.
+With no replacement, only removal of the broken symlink is offered. Cancelling
+before confirmation changes no links. See
+[inventory and repair details](inventory-and-exposure-resolution.md#broken-global-links)
+for source matching and ambiguity handling.
 
 ## Safety
 
@@ -110,7 +130,7 @@ Removals detach symlinks without deleting source skills. Physical-copy removals 
 
 Project-local list rows are read-only. Import and remove shortcuts report the restriction without entering a mutation flow or building a change plan.
 
-Discovery-only rows are also protected from removal and batch selection. They expose no implied availability or scope; importing one still uses the normal plan preview and confirmation flow.
+Discovery-only rows are protected from removal. They expose no implied availability or scope; importing one or a checked batch still uses the normal plan preview and confirmation flow.
 
 After a plan is applied, the TUI refreshes inventory and renders the resulting state.
 

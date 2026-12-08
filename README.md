@@ -1,265 +1,209 @@
 # Skills Manager
 
-> See every skill, source, and agent exposure in one terminal-first workflow.
+Discover and manage AI coding skills across your agents from the terminal.
+The built-in catalog covers 27 agents, including Claude Code, Codex, GitHub
+Copilot, Gemini CLI, Cursor, and OpenCode; you can also configure custom agents.
 
-## Homebrew
+See which skills are available to each agent, add skills from Git repositories,
+and repair broken skill links. Review filesystem changes before applying them.
+A skill is a directory containing a `SKILL.md` file with instructions for an agent.
 
-Install the native macOS release from the shared tap:
+<p align="center">
+  <img src="docs/assets/skills-manager-inventory.png" width="960" alt="Skills Manager inventory showing skills grouped by repository and their availability to each agent">
+</p>
+
+[Installation](#installation) · [Quick start](#quick-start) ·
+[Common tasks](#common-tasks) · [CLI usage](#cli-usage) ·
+[Configuration](#configuration) · [Documentation](#documentation)
+
+## What you can do
+
+- Find skills in configured source directories and repositories.
+- See global and project-local agent availability in one grouped inventory.
+- Manage skills across your enabled agents without tracking their folders by hand.
+- Add Git repositories and make selected skills available to agents.
+- Update source repositories and repair broken global skill links.
+- Use an interactive terminal interface or CLI commands.
+- View estimated global skill discovery-metadata tokens per agent.
+
+Project-local skills are visible but read-only. Import, removal, and repair
+require a plan review and confirmation. Removing a symlink preserves the source
+skill; deleting a physical copy requires an additional exact `yes` confirmation.
+
+## Installation
+
+### macOS (Homebrew)
+
+Prebuilt releases support Apple Silicon and Intel Macs. With
+[Homebrew](https://brew.sh) installed:
 
 ```bash
 brew install jboczek/tap/skills-manager
 ```
 
-At startup, the TUI checks Homebrew for a newer version without blocking the
-skill scan. When one is available it displays the version in the header; enter
-`/update` to fetch it, install it, and restart the application. To update from
-the shell instead:
+Use an interactive terminal for the full-screen interface. Git must be on your
+`PATH` for repository detection, imports, and updates. Rust is only needed to
+build from source. Linux and Windows releases are not currently provided.
 
-```bash
-brew update
-brew upgrade skills-manager
-```
+At startup, the app checks for Homebrew updates in the background. When a newer
+version is available, the header shows it; enter `/update` to install it and
+restart. To update from the shell, run `brew update` and
+`brew upgrade skills-manager`.
 
-The formula is maintained in the public [jboczek/homebrew-tap](https://github.com/jboczek/homebrew-tap) repository. The first release supports Apple Silicon and Intel Macs; Linux, Windows, bottles, and casks are not included.
+### Build from source
 
-Prepare a new release from a clean, synchronized `main` checkout with:
-
-```bash
-./scripts/local-release.sh
-```
-
-The helper reads the package version through Cargo metadata, requires it to be
-greater than the latest published `vX.Y.Z` tag, verifies that `Cargo.lock` is
-synchronized with `Cargo.toml`, creates `release/vX.Y.Z` from `origin/main`,
-and pushes the matching tag after the branch. The tag starts the release
-workflow automatically.
-
-To retry an existing release, dispatch from the matching tag ref so artifact
-attestations remain bound to that tag:
-
-```bash
-tag=vX.Y.Z
-gh workflow run release.yml --ref "$tag" --field tag="$tag"
-```
-
-## Assistant-style TUI
-Skills Manager is a Rust CLI/TUI for discovering directories that contain
-`SKILL.md` and managing their exposures to configured harnesses. It builds
-one privacy-safe inventory, groups skills by source repository, and shows the
-exact filesystem plan before a mutation is applied.
-
-## TUI at a glance
-
-Run `skills-manager` without a subcommand to open the full-screen assistant
-interface. On the first interactive launch, a short setup asks where to keep
-Internet-imported skills, which repository folders to scan, and which agent
-applications to enable. The prompt, status feed, grouped inventory, and
-keyboard hints stay in one place, so the common workflow never leaves the
-terminal.
-
-<p align="center">
-  <img src="docs/assets/skills-manager-home.png" width="960" alt="Skills Manager assistant home screen with command suggestions">
-</p>
-
-From `/list`, the unified inventory combines real exposures with discovered
-skills that are not exposed yet. Groups start collapsed; expand one to see
-repository-relative skill paths, agent availability, scope, and connection
-type.
-
-The status feed also estimates global discovery metadata with `o200k_base`.
-For example:
-
-```text
-• Estimated tokens (global): Claude Code ~776 (36 skills) · Codex ~6394 (201 skills) · GitHub Copilot ~1568 (72 skills)
-```
-
-These are directional estimates of exposed global `SKILL.md` metadata. Project-
-local rows and skill bodies are excluded; the CLI `list` and `scan` output is
-unchanged.
-
-<p align="center">
-  <img src="docs/assets/skills-manager-inventory.png" width="960" alt="Skills Manager unified inventory grouped by source repository">
-</p>
-
-The table renders `SKILL`, `SOURCE`, the configured enabled harnesses, `SCOPE`,
-and `CONNECTION`. The TUI shows at most four harness columns at once; use `[` and
-`]` to page through more. Project-local rows are visible but read-only, while
-discovery-only rows can be imported without implying an existing exposure.
-
-## Highlights
-
-- Browse global and project-local skill exposures together with unexposed
-  discoveries.
-- Group large inventories by repository with bounded, privacy-safe path
-  labels.
-- Import from a selected discovery or add a managed Git source from the TUI.
-- Preview staged import and removal plans before touching the filesystem.
-- Keep CLI commands available for scripts, diagnostics, and non-interactive
-  workflows.
-
-## Quick start
-
-Requirements: Rust stable and an interactive terminal.
+With Rust stable and Git installed:
 
 ```bash
 git clone https://github.com/jboczek/skills-manager.git
 cd skills-manager
-
-# First interactive launch opens the guided setup when config is missing.
 cargo run
 ```
 
-The setup defaults the imported-skills folder to `~/skills`. Repository folders
-are optional; leaving them blank skips that extra scan while the app still
-checks the imported-skills folder and enabled agent folders. Choose one or more
-of the bundled harnesses, then press Enter to Save / Finish. `Esc` or `Ctrl-C`
-cancels without saving. Existing non-empty configs continue to load normally.
+For CLI examples below, use `cargo run --` in place of `skills-manager`
+when running from the repository directory.
 
-For a CLI-only starter, `skills-manager config init` writes `[skills]` with
-`central_dir = "~/skills"` and an empty `scan_parent_dirs`, plus
-`[agents.claude]` and `[agents.codex]` with `enabled = true`. Other harness
-settings come from the bundled catalog and are inherited when omitted. Edit
-the TOML to change saved values, then launch the TUI again. See the
-[configuration property reference](docs/features/configuration.md) for
-overrides and the [harness catalog](docs/features/harness-catalog.md) for
-supported locations and their sources. `config init --force` clears the
-selected config to an empty file so the next interactive launch opens setup.
+## Quick start
 
-For a release build:
+Open the app:
 
 ```bash
-cargo build --release
-./target/release/skills-manager
+skills-manager
 ```
 
-## TUI workflow
+On the first interactive launch, setup asks where to keep imported skills,
+which repository folders to scan, and which agent applications to enable. The
+imported-skills folder defaults to `~/skills`; repository folders are optional.
+Press Enter on the final step to save and open the app. `Esc` or `Ctrl-C`
+cancels without saving. Existing non-empty configs load normally.
+All agents start unchecked in setup; use `Space` to select at least one agent.
+When more than four agents are enabled, use `[` and `]` to page through their
+inventory columns.
 
-### Command palette
+For a CLI-only starter config, run `skills-manager config init`. To edit the
+saved settings, use `/config` in the app or see [Configuration](#configuration).
 
-Press `/` from an empty prompt. The palette provides:
+1. Enter `/list` to browse available and already connected skills.
+2. Use `Up` / `Down` to select a repository and `Right` to expand it.
+3. Select a discovered skill and press `i` to choose its target agents.
+4. Review the proposed paths and confirm to create the agent links.
 
-```text
-/list                         Browse exposed and discovered skills
-/import_repo [URL]            Add a managed Git source from a URL
-/config                       Open the saved config
-/help                         Show commands and keybindings
-/update                       Install the latest Homebrew version and restart
-/quit                         Exit Skills Manager
-```
+If you have no source skills yet, enter `/import_repo`, paste a Git repository
+URL, and review the import. Adding the repository and connecting a skill to an
+agent have separate confirmations; cancelling the latter keeps the repository.
 
-`/import_repo` without an argument opens a URL form; with a URL it opens the
-preview directly. Press `Enter` or `Tab` to continue from the command menu,
-`Esc` to cancel. If validation or acquisition fails, the URL field stays
-editable so you can correct it and retry. A GitHub tree URL such as
-`https://github.com/example/skills/tree/main/skills` resolves to the repository
-root. Skills Manager clones its default branch and scans the whole repository.
-Source acquisition and skill exposure have separate confirmations; cancelling
-exposure keeps the source without adding agent links.
+## Common tasks
 
-### Inventory navigation
+In the app, enter `/help` for all commands and keybindings.
 
-| Key | Action |
+| Task | Command or key |
 |---|---|
-| `Up` / `Down` | Move through visible source groups and skill rows. |
-| `Left` / `Right` | Collapse a group, expand it, or move to its first skill. |
-| `[` / `]` | Page through enabled harness columns when they do not all fit. |
-| `Tab` | Cycle `Full`, `Only exposed`, and `Only discovered not applied`. |
-| `Space` | Check or uncheck a skill row for a batch action. |
-| `i` | Import the selected skill or checked skills to enabled agents. |
-| `x` | Remove a selected global exposure; discovery-only and project-local rows are protected. |
-| `F` | Review repairs for checked broken global skills, or the cursor row when nothing is checked. |
-| `u` | Review missing commits and update the selected repository after confirmation. |
-| `r` | Refresh the list while keeping the active filter and matching selection. |
-| `Esc` | Cancel the current flow and return home. |
-| `?` | Open help from an empty prompt. |
-| `q` | Quit from an empty prompt. |
+| Browse skills | `/list` |
+| Add a Git repository | `/import_repo` |
+| Switch inventory views | `Tab`: Full, Only exposed, Only discovered not applied, Only broken |
+| Select skills for a batch action | `Space` on each skill row |
+| Make skills available to agents | `i` |
+| Remove global agent links or copies | `x` |
+| Repair broken global skill links | `F` |
+| Update a source repository | `u` when an update is available; review commits and confirm |
+| Refresh the inventory | `r` |
+| Open the saved config | `/config` |
+| Update Skills Manager via Homebrew | `/update` |
+| Cancel the current flow | `Esc` |
+| Quit | `/quit` |
 
-For `i`, `x`, and `F`, checked rows take precedence over the cursor. If none of the checks qualify, the action does not fall back to an unchecked cursor row. Every mutation requires plan confirmation; cancelling preserves the links.
+For `i`, `x`, and `F`, checked rows take precedence over the cursor. Clear checks
+to act on only the cursor row. Project-local skills cannot be changed.
 
-When a global repository has commits on its origin that are not in the local checkout, `/list` checks in the background and shows a green repository-update notice. `u` reviews missing commit subjects; `y` runs a fast-forward-only pull and refreshes the list. `Esc` returns from the review to the loaded list without pulling.
+The TUI `/list` includes both connected skills and discoveries that have not
+been connected to an agent. The CLI keeps these separate: `list` reports agent
+connections, while `scan` shows the configured source catalog.
 
-### Safe mutations
-
-Import and remove use the same staged-plan flow as the CLI:
-
-1. Select a skill row and start the action.
-2. Review the paths and operations in the rendered plan.
-3. Confirm before applying it.
-4. Let the app rescan and show the resulting inventory.
-
-Symlink removals detach the exposure without deleting the source skill.
-Removing a physical copy is marked as destructive and requires an additional
-exact `yes` confirmation.
-
-## CLI commands
-
-The CLI is the scriptable fallback for the same configured source and target
-model:
+## CLI usage
 
 ```bash
-skills-manager scan
-skills-manager list
-skills-manager doctor
-
-skills-manager config init
-skills-manager config init --force
-skills-manager config path
-skills-manager config edit
-skills-manager config show
-skills-manager config show --user
-skills-manager config show --effective
-skills-manager config show --defaults
-
+skills-manager scan                 # Find source skills
+skills-manager list                 # Show current agent connections
+skills-manager doctor               # Check the global setup
+skills-manager config init          # Write the CLI starter config
+skills-manager config path          # Locate the TOML file
+skills-manager config edit          # Open it in the configured editor
+skills-manager config show          # Print the saved TOML
 skills-manager import-repo https://github.com/example/skills.git
+
+# Replace repo-a/code-review with a skill identifier from scan or list.
 skills-manager import repo-a/code-review --to claude,codex
 skills-manager remove repo-a/code-review --from claude
 ```
 
-`import-repo` requires a repository address and replaces `source add` without
-an alias. It accepts HTTPS and SSH URLs, including GitHub tree URLs, which
-resolve to the repository root and scan the whole repository from its default
-branch. The existing `import <skill>` command still exposes a selected skill.
-
-`scan` is read-only. `list` reports current exposures, `doctor` checks the
-global setup, and `import` / `remove` print a plan and ask for confirmation
-before applying filesystem changes.
+Import and removal commands show a plan and ask for confirmation before applying
+changes. Run `skills-manager --help` for command options.
 
 ## Configuration
 
-The active configuration contains three small pieces:
+- `skills.import_dir`: primary source directory; defaults to `~/skills`.
+- `skills.additional_scan_dirs`: additional parent directories to search, such as
+  your directory of project repositories.
+- `skills.max_scan_depth`: recursive scan limit; defaults to `10`.
 
-- `skills.import_dir`: the primary source directory scanned first.
-- `skills.additional_scan_dirs`: additional parent directories to scan.
-- `skills.max_scan_depth`: the bounded recursive scan depth, defaulting to
-  `10`.
+The import directory keeps downloaded repositories together. Add your existing
+project folders to `additional_scan_dirs` to discover their skills without
+moving them. You can connect eligible discovered skills to your enabled agents;
+project-local exposures remain read-only.
 
 Active paths must be absolute or begin with `~`; relative paths are rejected
 before scanning or plan creation. The config defines enabled harness targets
-and the shared `.agents/skills` target used by the catalogued harnesses that
+and the shared `.agents/skills` target used by catalogued harnesses that
 discover it automatically. Saved TOML can contain only the values you want to
-override; omitted built-in fields inherit code defaults and saved files are
-not migrated or rewritten. `config show` prints saved TOML exactly as stored;
-`config show --user` keeps that view as an explicit alias. `--effective`
-validates and prints resolved settings, using code defaults without creating a
-file when none exists; `--defaults` prints bundled defaults. Plain show and
-`--user` print a `config init` hint when no file exists. Plain `config init`
-preserves an existing file; `config init --force` clears it so the next
-interactive launch opens first-run setup, discarding its previous contents.
-See the
-[configuration property reference](docs/features/configuration.md) for every
-override and default, and the [harness catalog](docs/features/harness-catalog.md)
-for supported paths and sources.
+override; omitted built-in fields inherit code defaults, and saved files are
+not migrated or rewritten.
 
+`config show` prints saved TOML as stored; `config show --user` is an explicit
+alias. `--effective` validates and prints resolved settings, while `--defaults`
+prints bundled defaults. If no file exists, plain `show` and `--user` print a
+`config init` hint. Plain `config init` preserves an existing file;
+`config init --force` clears it so the next interactive launch opens setup.
 `config edit` opens the saved TOML with its OS file association first, then
 tries non-empty `VISUAL` and `EDITOR` commands if that launch fails. It opens
-the saved file directly, including invalid TOML. Missing files show a
-`config init` hint; `config --config PATH edit` edits the specified file.
-The TUI `/config` command uses the same opener and restores the terminal before
-returning to the current screen.
+the saved file directly, including invalid TOML. `config --config PATH edit`
+edits the specified file, and `/config` uses the same opener while restoring
+the current TUI screen afterward.
 
-## Development
+### Upgrading an existing configuration
 
-Run the standard checks before submitting a change:
+The latest configuration names make source folders and agent destinations
+clearer. Existing files are not updated automatically, and the old names are
+rejected. Run `skills-manager config edit` and rename any settings you use:
+
+| Previous name | New name |
+|---|---|
+| `skills.central_dir` | `skills.import_dir` |
+| `skills.scan_parent_dirs` | `skills.additional_scan_dirs` |
+| `agents.<id>.global_dir` | `agents.<id>.agent_skills_dir` |
+| `agents.<id>.shared_target_ids` | `agents.<id>.shared_skills_dir_ids` |
+
+Also rename the built-in shared target ID `agents` to `.agents` wherever it
+appears, including its table name: `[shared_targets.".agents"]`. Custom shared
+targets keep their own IDs and `global_dir` setting. Save the file, then run
+`skills-manager config show --effective` to check the resolved configuration.
+
+See the [configuration property reference](docs/features/configuration.md)
+for every override and default, and the [harness catalog](docs/features/harness-catalog.md)
+for supported paths and sources.
+
+## Documentation
+
+- [TUI guide and keyboard reference](docs/features/assistant-style-tui-shell.md)
+- [Inventory, agent connections, and broken-skill repair](docs/features/inventory-and-exposure-resolution.md)
+- [Git repository imports and updates](docs/features/git-source-import.md)
+- [Source discovery](docs/features/skill-source-scanning.md)
+- [Token estimate scope and limitations](docs/features/context-budget-visibility.md)
+- [Homebrew updates and maintainer release instructions](docs/features/homebrew-distribution.md)
+- [Roadmap](docs/roadmap.md) · [Changelog](docs/changelog.md)
+
+## Contributing
+
+Build from source and run these checks before submitting a change:
 
 ```bash
 cargo fmt --check
@@ -268,14 +212,4 @@ cargo test --locked
 cargo clippy --all-targets --all-features -- -D warnings
 ```
 
-Product context and durable feature notes live in [`docs/`](docs/), including
-the [TUI feature notes](docs/features/assistant-style-tui-shell.md) and the
-[roadmap](docs/roadmap.md).
-
-### Broken skills
-
-In TUI `/list`, Tab includes **Only broken** for dangling global symlinks. A red `!` marks affected repositories; broken skill rows are red with connection `broken`. Press **F** on a broken row to review repairs for all its broken agent links. Replacements come from the original repository; choose when ambiguous. With no replacement, the plan offers symlink removal only. Confirm before applying; source directories are preserved. Project-local exposures are excluded.
-
-Moved global skills appear once in TUI inventory: match by repository path and skill directory name, combine existing global exposures, and suppress the separate discovery row. Show the unique current source with `broken (folder changed)`, or `broken (removed)` when no replacement is found. Keep the row red while any link is broken. If multiple replacements exist, retain the old Source until the user chooses in F; never guess. Original link targets remain available in the repair preview.
-
-F uses all checked broken global skills; only when nothing is checked does it use the cursor row. Healthy and project-local checks are left unchanged. Resolve ambiguous sources separately for each skill, then review and confirm one combined repair/removal plan. Cancelling before confirmation changes no links.
+Licensed under the [MIT License](LICENSE).

@@ -7,6 +7,11 @@ deciders: Skills Manager project team
 
 # ADR-001: Fixed technology stack for Skills Manager v1
 
+This records the original v1 decision. The current implementation has evolved:
+`Cargo.toml` uses `anyhow` but does not include `thiserror` or `tracing`, and
+release automation now exists. Consult the manifest and workflows for the
+current stack.
+
 ## Status
 Accepted
 
