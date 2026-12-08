@@ -4,7 +4,7 @@
 
 Skills Manager is a globally launched, terminal-first devtool for people who use multiple agentic coding tools and want one reliable view of their local skill ecosystem. It should show which skills exist, where they came from, where they are exposed, which agents can use them, and what will change before the user applies an import or removal.
 
-The strategic direction is not a classic package manager. The stronger product shape is a **skill exposure manager**: source repositories remain understandable and centralized, while configured Codex, Claude, and Copilot target paths expose selected skills through controlled links or local copies.
+The strategic direction is not a classic package manager. The product is a **skill exposure manager**: source repositories remain understandable and centralized, while configured agent target paths expose selected skills through controlled links or local copies. The built-in catalog now covers 27 agents; custom agents can also be configured.
 
 ## Problem / Opportunity
 
@@ -59,15 +59,15 @@ The UI should be a full-screen assistant-style TUI, not just a raw table. The ta
 
 Once V1 proves the local inventory and exposure model, V2 should remove the current working directory as implicit product context. Skills Manager should behave consistently wherever it is launched, using configured global source and target paths rather than selecting a project from the shell location.
 
-The remaining V2 expansion should import directly from Git URLs into a managed source directory and migrate older manual installs into the central source-plus-symlink model. The important move is to reduce manual setup without adding arbitrary project targeting or hiding what the tool is doing. Users should still be able to inspect every source, target, and pending filesystem change.
+Git URL import into a managed source directory is available. Migrating older manual installs into the central source-plus-symlink model remains planned. Users can inspect pending filesystem changes without arbitrary project targeting.
 
 ### V3 — Long-term potential
 
 The long-term opportunity is a local skill control plane for agentic development environments. Skills Manager could become the place where users curate reusable skills, expose them consistently across tools, audit what each project can access, and share repeatable setups across machines or teams.
 
-One valuable later capability is context-budget visibility. Because skills can inject descriptions or metadata into an agent's context window, Skills Manager could estimate how much context is consumed by the currently enabled skills for each tool. That would help users avoid overloading an agent with skills that reduce the useful working context.
+Context-budget visibility is available as an approximate per-agent estimate of global skill discovery metadata. It excludes project-local skills and skill bodies; actual agent behavior can differ. See [context-budget visibility](features/context-budget-visibility.md).
 
-This is speculative and depends on V1 proving that users trust the inventory and apply model. Without that trust, higher-level features such as migration, synchronization, or team conventions would create more risk than value.
+Sharing, synchronization, and migration remain potential future work; they depend on users trusting the inventory and apply model.
 
 ## Key Bets
 
@@ -86,11 +86,11 @@ This is speculative and depends on V1 proving that users trust the inventory and
 - Physical-copy removal is risky; the product must make destructive actions explicit and hard to misread.
 - Startup scanning could become slow if recursive repository discovery is too broad or poorly bounded.
 - The boundary between effective availability and technical exposure may confuse users unless the UI explains it through layout and labels.
-- Existing current-directory-dependent behavior must be removed carefully so launching from different directories cannot change the managed inventory or mutation targets.
+- Changes must preserve current-directory independence so launching from different directories cannot change the managed inventory or mutation targets.
 - V1 intentionally avoids full package-manager concerns such as versions, updates, branches, and dirty repository state; this may be acceptable for exposure management but could become a common user expectation.
 - Context-window usage estimates may be approximate because each agent can decide differently which skill fields are injected into context.
 
 ## Source Inputs
 
-- `docs/interview.md`
-- `docs/skills_manager_rust_guidelines.md`
+- [Feature documentation](features/)
+- [Roadmap](roadmap.md)

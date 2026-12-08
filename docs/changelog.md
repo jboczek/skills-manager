@@ -4,7 +4,11 @@
 
 | Time | Change | Docs |
 |---|---|---|
+| 2026-12-07 21:25 | Streamlined agent instructions and corrected setup, scanning, CLI, and product documentation. | `../AGENTS.md`, `AGENTS.md`, `../README.md`, `features/configuration.md`, `features/skill-source-scanning.md`, `features/human-readable-cli-workflow.md`, `bigpicture.md`, `roadmap.md`, `adr/adr-001-technology-stack.md` |
 | 2026-12-07 18:05 | Made setup path inputs editable and saved only selected agents. | `features/configuration.md` |
+| 2026-12-07 17:36 | Simplified running from source with `cargo run`. | `../README.md` |
+| 2026-12-07 17:36 | Updated the README to describe the expanded agent catalog and inventory navigation. | `../README.md`, `features/harness-catalog.md` |
+| 2026-12-07 17:36 | Explained configuration folder benefits and upgrade steps in the README. | `../README.md`, `features/configuration.md` |
 | 2026-12-07 12:00 | Renamed configuration properties and the built-in shared directory ID. | `features/configuration.md` |
 | 2026-12-07 11:49 | Removed the PRD directory and obsolete roadmap links. | `roadmap.md`, `AGENTS.md` |
 | 2026-12-07 09:57 | Made TUI `/config` open the saved file through the shared launcher and restore the active screen. | `README.md`, `features/configuration.md`, `features/assistant-style-tui-shell.md`, `prds/v2/prd-016-config-edit.md` |
@@ -30,6 +34,7 @@
 | Time | Change | Docs |
 |---|---|---|
 | 2026-11-14 11:28 | Added the 27-entry harness catalog, dynamic inventory columns, fixed project-local discovery, and source-linked documentation. | `README.md`, `features/harness-catalog.md`, `features/human-readable-cli-workflow.md`, `features/inventory-and-exposure-resolution.md`, `features/assistant-style-tui-shell.md`, `prds/v2/prd-014-harness-catalog.md`, `roadmap.md` |
+| 2026-11-14 10:17 | Reorganized the README around capabilities, Homebrew installation, and first use; linked detailed guides, retained shell update instructions in the Homebrew guide, and corrected TUI filter and batch-selection documentation. | `../README.md`, `features/assistant-style-tui-shell.md`, `features/homebrew-distribution.md` |
 
 ## 2026-11-02
 

@@ -7,6 +7,15 @@ GitHub Releases. Users install the formula from the separate shared tap with:
 brew install jboczek/tap/skills-manager
 ```
 
+The formula is maintained in the public
+[jboczek/homebrew-tap](https://github.com/jboczek/homebrew-tap) repository.
+To update from the shell:
+
+```sh
+brew update
+brew upgrade skills-manager
+```
+
 The source release workflow builds `aarch64-apple-darwin` on `macos-15` and
 `x86_64-apple-darwin` on `macos-15-intel`. Each archive contains the
 `skills-manager` executable, `LICENSE`, and `README.md` at its root. The tap

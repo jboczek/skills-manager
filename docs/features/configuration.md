@@ -22,15 +22,20 @@ If the saved config is missing or contains only whitespace, launching the TUI
 interactively opens a three-step setup before the first inventory scan. It asks
 for the folder for Internet-imported skills (default `~/skills`), optional
 folders containing repositories, and one or more enabled agent applications
-from the shared harness catalog. The repository-folder list may be empty; in
+from the shared harness catalog. All agents start unchecked; press `Space` to
+select at least one. The repository-folder list may be empty; in
 that case the app still scans the imported-skills folder and enabled agent
 folders.
 
 Save / Finish writes the chosen paths and only selected agents, each with
-`enabled = true`. Agent details use catalog defaults. Path inputs support cursor
-movement and editing. Cancelling with `Esc` or `Ctrl-C` does not save. Existing non-empty
-configs continue through normal config loading, including parse errors; CLI
-commands and non-interactive launches do not show this setup.
+`enabled = true`; unchecked agents are omitted, including agents enabled by
+default, so they remain disabled when the saved config is loaded again. Selected
+agent entries contain only `enabled = true`; their other details use catalog
+defaults. Path inputs support cursor movement and editing, and the cursor is
+drawn over the current character without adding a gap to the displayed value.
+Cancelling with `Esc` or `Ctrl-C` does not save. Existing non-empty configs
+continue through normal config loading, including parse errors; CLI commands
+and non-interactive launches do not show this setup.
 
 ## Editing the saved file
 

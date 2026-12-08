@@ -30,7 +30,9 @@ names. Source-only scan results do not create list rows. Fresh defaults enable
 Claude and Codex; see the [harness catalog](harness-catalog.md) for all
 built-in locations and sources.
 
-`skills-manager config init` writes the exact minimal starter and leaves an existing file unchanged. `config init --force` replaces it with that starter, including when the current TOML is invalid. `config show` prints saved TOML exactly as stored; `config show --user` is an explicit alias. `config show --effective` validates and prints resolved TOML after sparse user values are combined with code defaults; when no config exists, it prints code defaults without creating a file. `config show --defaults` prints current code defaults whether or not a file exists. Plain `show` and `--user` print a `config init` hint when no config exists. View flags are mutually exclusive. Ignored legacy `project_dir` values are omitted from effective output. See the [configuration property reference](configuration.md).
+## Configuration Commands
+
+`skills-manager config init` writes the exact minimal starter and leaves an existing file unchanged. `config init --force` replaces the selected config with an empty file, including when the current TOML is invalid, so the next interactive launch starts setup. `config show` prints saved TOML exactly as stored; `config show --user` is an explicit alias. `config show --effective` validates and prints resolved TOML after sparse user values are combined with code defaults; when no config exists, it prints code defaults without creating a file. `config show --defaults` prints current code defaults whether or not a file exists. Plain `show` and `--user` print a `config init` hint when no config exists. View flags are mutually exclusive. Ignored legacy `project_dir` values are omitted from effective output. See the [configuration property reference](configuration.md).
 
 `skills-manager config edit` opens the saved file through its OS association,
 then falls back to non-empty `VISUAL` and `EDITOR` commands. It preserves the
@@ -38,6 +40,8 @@ file as stored, including invalid TOML; missing files show a `config init`
 hint and directory targets fail. `config --config PATH edit` applies to that
 path. Editor argv parsing follows the host platform, and the config path is
 passed as one absolute argument without resolving symlinks.
+
+## Diagnostics
 
 `skills-manager doctor` validates the global context, checks source directories, checks global target directory writability, and verifies local Git CLI availability. Output is compact status lines with affected paths so failures are actionable.
 
@@ -67,4 +71,4 @@ Non-interactive ambiguous mutation commands fail instead of guessing. Users shou
 
 ## Boundaries
 
-The CLI is intentionally human-readable. It does not provide stable JSON output, remote Git import, arbitrary project targeting, or mutation without confirmation.
+The CLI is intentionally human-readable. It does not provide stable JSON output or arbitrary project targeting. Skill import, removal, and repository acquisition require confirmation; configuration commands can write without a confirmation prompt.

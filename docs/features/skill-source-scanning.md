@@ -42,7 +42,7 @@ Scanning is read-only. It never creates, deletes, links, clones, imports, or per
 
 The scanner does not follow symlinked directories. If configured roots overlap, identical skill roots are shown once. Missing source directories are skipped. Scan or origin lookup errors are collected as warnings so one bad path does not stop the whole scan.
 
-Launching the same configuration from unrelated directories produces the same scan results. CWD does not define a scan root. Project-local `.claude/skills`, `.codex/skills`, `.copilot/skills`, and `.agents/skills` appear in the source catalog only when their containing repository is beneath a configured source root.
+Launching the same configuration from unrelated directories produces the same scan results. CWD does not define a scan root. CLI `scan` and TUI source results omit skills whose repository-relative path contains a dot-directory, including project-local targets such as `.claude/skills`, `.codex/skills`, `.github/skills`, and `.agents/skills`. TUI inventory discovers project-local targets only inside repositories represented by the remaining scan results. A visible scanned skill elsewhere in a repository can therefore make that repository's project-local exposures available in the TUI, while a repository with only hidden-target skills does not contribute project-local TUI rows. CLI `list` builds inventory from unfiltered scan results, so it can discover project-local exposures in such a repository.
 
 The scan catalog and exposure inventory are separate. A scanned skill can exist without appearing in `skills-manager list`; list includes it only when at least one global or project-local agent target exposes it.
 
