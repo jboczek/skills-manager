@@ -190,6 +190,7 @@ mod tests {
         );
         git(temp.path(), &["clone", remote.to_str().unwrap(), "local"]);
         configure_user(&local);
+        git(&local, &["config", "core.autocrlf", "false"]);
         fs::write(local.join("README.md"), "base\n").unwrap();
         git(&local, &["add", "README.md"]);
         git(&local, &["commit", "-m", "base commit"]);

@@ -319,7 +319,19 @@ fn canonical_local_path(path: &Path) -> PathBuf {
 }
 
 #[cfg(test)]
+pub(crate) fn test_file_url(path: &Path) -> String {
+    let path = path.to_string_lossy().replace('\\', "/");
+    let prefix = if path.starts_with('/') {
+        "file://"
+    } else {
+        "file:///"
+    };
+    format!("{prefix}{path}")
+}
+
+#[cfg(test)]
 mod tests {
+    use super::test_file_url;
     use std::fs;
     use std::path::Path;
     use std::process::Command;
@@ -463,7 +475,7 @@ mod tests {
         let temp = tempdir().unwrap();
         let remote = create_git_repo(temp.path().join("remote-skills"), true);
         let central = temp.path().join("central");
-        let source_preview = preview(&file_url(&remote), &central).unwrap();
+        let source_preview = preview(&test_file_url(&remote), &central).unwrap();
 
         let acquired = acquire(&source_preview, 10).unwrap();
 
@@ -493,7 +505,7 @@ mod tests {
             "add docs skill",
         ]);
         let central = temp.path().join("central");
-        let source_preview = preview(&file_url(&remote), &central).unwrap();
+        let source_preview = preview(&test_file_url(&remote), &central).unwrap();
 
         let acquired = acquire(&source_preview, 10).unwrap();
         let mut skill_ids = acquired
@@ -514,7 +526,7 @@ mod tests {
         let temp = tempdir().unwrap();
         let remote = create_git_repo(temp.path().join("empty-source"), false);
         let central = temp.path().join("central");
-        let source_preview = preview(&file_url(&remote), &central).unwrap();
+        let source_preview = preview(&test_file_url(&remote), &central).unwrap();
 
         let error = acquire(&source_preview, 10).expect_err("skill-less clone must fail");
 
@@ -533,12 +545,12 @@ mod tests {
         git(&[
             "clone",
             "--no-recurse-submodules",
-            &file_url(&remote),
+            &test_file_url(&remote),
             destination.to_str().unwrap(),
         ]);
         fs::write(destination.join("local-change.txt"), "keep me").unwrap();
         let head_before = git_output(&["-C", destination.to_str().unwrap(), "rev-parse", "HEAD"]);
-        let source_preview = preview(&file_url(&remote), &central).unwrap();
+        let source_preview = preview(&test_file_url(&remote), &central).unwrap();
 
         let acquired = acquire(&source_preview, 10).unwrap();
 
@@ -604,10 +616,10 @@ mod tests {
         git(&[
             "clone",
             "--no-recurse-submodules",
-            &file_url(&different),
+            &test_file_url(&different),
             destination.to_str().unwrap(),
         ]);
-        let source_preview = preview(&file_url(&requested), &central).unwrap();
+        let source_preview = preview(&test_file_url(&requested), &central).unwrap();
 
         let error = acquire(&source_preview, 10).expect_err("different origin must fail");
 
@@ -629,7 +641,7 @@ mod tests {
             } else {
                 fs::create_dir_all(&destination).unwrap();
             }
-            let source_preview = preview(&file_url(&remote), &central).unwrap();
+            let source_preview = preview(&test_file_url(&remote), &central).unwrap();
 
             let error = acquire(&source_preview, 10).expect_err("collision must fail");
 
@@ -653,7 +665,7 @@ mod tests {
         fs::create_dir_all(&central).unwrap();
         fs::create_dir_all(&target).unwrap();
         symlink(&target, central.join("skills")).unwrap();
-        let source_preview = preview(&file_url(&remote), &central).unwrap();
+        let source_preview = preview(&test_file_url(&remote), &central).unwrap();
 
         let error = acquire(&source_preview, 10).expect_err("symlink must fail");
 
@@ -666,7 +678,7 @@ mod tests {
         let temp = tempdir().unwrap();
         let missing = temp.path().join("missing-source");
         let central = temp.path().join("central");
-        let source_preview = preview(&file_url(&missing), &central).unwrap();
+        let source_preview = preview(&test_file_url(&missing), &central).unwrap();
 
         let error = acquire(&source_preview, 10).expect_err("clone must fail");
 
@@ -710,16 +722,6 @@ mod tests {
         let output = Command::new("git").args(args).output().unwrap();
         assert!(output.status.success(), "git command failed: {args:?}");
         String::from_utf8(output.stdout).unwrap().trim().to_string()
-    }
-
-    fn file_url(path: &Path) -> String {
-        let path = path.to_string_lossy().replace('\\', "/");
-        let prefix = if path.starts_with('/') {
-            "file://"
-        } else {
-            "file:///"
-        };
-        format!("{prefix}{path}")
     }
 
     fn assert_no_temporary_clone(central: &Path) {

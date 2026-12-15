@@ -783,7 +783,12 @@ mod tests {
         for _ in 0.."~/skills".chars().count() {
             press(&mut form, KeyCode::Backspace);
         }
-        type_text(&mut form, "/tmp/browser skills");
+        let folder = if cfg!(windows) {
+            "C:/browser skills"
+        } else {
+            "/tmp/browser skills"
+        };
+        type_text(&mut form, folder);
         assert_eq!(press(&mut form, KeyCode::Enter), SetupAction::Continue);
         type_text(&mut form, "~/git, ~/projects");
         assert_eq!(press(&mut form, KeyCode::Enter), SetupAction::Continue);
@@ -793,7 +798,7 @@ mod tests {
         assert_eq!(form.scan_parent_dirs, "~/git, ~/projects");
         assert_eq!(press(&mut form, KeyCode::BackTab), SetupAction::Continue);
         assert_eq!(form.step, SetupStep::ImportedSkillsFolder);
-        assert_eq!(form.central_dir, "/tmp/browser skills");
+        assert_eq!(form.central_dir, folder);
     }
 
     #[test]
@@ -856,13 +861,18 @@ mod tests {
         for _ in 0.."~/skills".chars().count() {
             press(&mut form, KeyCode::Backspace);
         }
-        type_text(&mut form, "/tmp/browser skills");
+        let folder = if cfg!(windows) {
+            "C:/browser skills"
+        } else {
+            "/tmp/browser skills"
+        };
+        type_text(&mut form, folder);
         press(&mut form, KeyCode::Enter);
         press(&mut form, KeyCode::Enter);
         press(&mut form, KeyCode::Char(' '));
 
         let expected = form.config().unwrap();
-        assert_eq!(expected.skills.central_dir, "/tmp/browser skills");
+        assert_eq!(expected.skills.central_dir, folder);
         assert!(expected.skills.scan_parent_dirs.is_empty());
         assert_eq!(config_enabled_ids(&expected), vec![AGENT_CATALOG[0].id]);
 

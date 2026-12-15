@@ -243,18 +243,19 @@ mod tests {
         };
         for generation in ["before", "after"] {
             let mut calls = HashMap::<PathBuf, usize>::new();
+            let origin = |repo: &Path| {
+                let normalized: PathBuf = repo.components().collect();
+                format!("{generation}:{}", normalized.display())
+            };
             let results = scan_with_origin_lookup(&config, |repo| {
                 *calls.entry(repo.to_path_buf()).or_default() += 1;
-                Ok(Some(format!("{generation}:{}", repo.display())))
+                Ok(Some(origin(repo)))
             })
             .unwrap();
             assert_eq!(results.len(), 300);
             for result in &results {
                 let repo = result.repo_path.as_ref().unwrap();
-                assert_eq!(
-                    result.remote_url,
-                    Some(format!("{generation}:{}", repo.display()))
-                );
+                assert_eq!(result.remote_url, Some(origin(repo)));
             }
             assert_eq!(calls.len(), 3);
             assert!(

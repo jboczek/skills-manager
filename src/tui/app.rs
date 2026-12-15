@@ -1092,8 +1092,7 @@ mod tests {
         assert!(app.error_message.is_some());
         assert!(!central.exists());
 
-        app.handle_command(&format!("file://{}", remote.display()))
-            .unwrap();
+        app.handle_command(&source::test_file_url(&remote)).unwrap();
 
         assert!(matches!(app.source_add_step, SourceAddStep::Confirm { .. }));
         assert!(!central.exists());
@@ -1107,7 +1106,7 @@ mod tests {
         let mut config = test_config(temp.path());
         config.skills.central_dir = central.to_string_lossy().into_owned();
         let mut app = App::new(config).unwrap();
-        let bad_url = format!("file://{}", bad_source.display());
+        let bad_url = source::test_file_url(&bad_source);
 
         app.handle_command(&format!("/import_repo {bad_url}"))
             .unwrap();
@@ -1513,7 +1512,7 @@ mod tests {
         config.skills.central_dir = central.to_string_lossy().into_owned();
         let mut app = App::new(config).unwrap();
 
-        app.handle_command(&format!("/import_repo file://{}", remote.display()))
+        app.handle_command(&format!("/import_repo {}", source::test_file_url(&remote)))
             .unwrap();
         app.advance_source_add("n").unwrap();
 
@@ -1530,7 +1529,7 @@ mod tests {
         config.skills.central_dir = central.to_string_lossy().into_owned();
         let mut app = App::new(config).unwrap();
 
-        app.handle_command(&format!("/import_repo file://{}", remote.display()))
+        app.handle_command(&format!("/import_repo {}", source::test_file_url(&remote)))
             .unwrap();
         app.advance_source_add("y").unwrap();
         app.advance_source_add("1").unwrap();
@@ -1562,7 +1561,7 @@ mod tests {
         config.skills.central_dir = temp.path().join("central").to_string_lossy().into_owned();
         let mut app = App::new(config).unwrap();
 
-        app.handle_command(&format!("/import_repo file://{}", remote.display()))
+        app.handle_command(&format!("/import_repo {}", source::test_file_url(&remote)))
             .unwrap();
         app.advance_source_add("y").unwrap();
         app.advance_source_add("2").unwrap();
@@ -1587,7 +1586,7 @@ mod tests {
             .collect::<Vec<_>>();
         let mut app = App::new(config).unwrap();
 
-        app.handle_command(&format!("/import_repo file://{}", remote.display()))
+        app.handle_command(&format!("/import_repo {}", source::test_file_url(&remote)))
             .unwrap();
         app.advance_source_add("y").unwrap();
         app.advance_source_add("1").unwrap();

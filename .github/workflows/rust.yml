@@ -32,14 +32,18 @@ jobs:
       if: runner.os == 'Windows'
       run: |
         $log = Join-Path $env:RUNNER_TEMP 'rust-tests.log'
-        cargo test --locked --color never 2>&1 | Tee-Object -FilePath $log
+        cargo test --locked --no-fail-fast --color never 2>&1 | Tee-Object -FilePath $log
         $result = $LASTEXITCODE
         if ($result -ne 0) {
-          $failures = Get-Content -Raw $log
-          $start = $failures.IndexOf('failures:')
-          if ($start -ge 0) { $failures = $failures.Substring($start) }
-          $failures = $failures.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
-          Write-Output "::error title=Windows tests failed::$failures"
+          $output = Get-Content -Raw $log
+          $failures = [regex]::Matches($output, '(?ms)^---- [^\r\n]+ stdout ----.*?(?=^---- |^failures:|\z)')
+          if ($failures.Count -eq 0) { $failures = @($output) }
+          foreach ($failure in $failures) {
+            $message = ([string]$failure).Trim()
+            $message = $message.Substring(0, [Math]::Min(2500, $message.Length))
+            $message = $message.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+            Write-Output "::error title=Windows tests failed::$message"
+          }
           exit $result
         }
     - name: Build and verify Windows ZIP

@@ -340,7 +340,8 @@ mod tests {
     }
 
     fn point_config_to_missing_paths(app: &mut App) {
-        let root = std::path::Path::new("/tmp/skills-manager");
+        let temp = tempdir().unwrap();
+        let root = temp.path();
         app.config.skills.central_dir = root
             .join("missing-refresh-source")
             .to_string_lossy()
@@ -435,6 +436,7 @@ mod tests {
 
     #[test]
     fn harness_page_keys_preserve_checked_rows_selection_and_group_navigation_across_resizes() {
+        let temp = tempdir().unwrap();
         for checked_count in 0..=2 {
             let mut config = Config::default_config();
             for agent in config.agents.values_mut() {
@@ -445,7 +447,11 @@ mod tests {
                     format!("harness-{index}"),
                     crate::config::AgentConfig {
                         display_name: format!("Harness {index}"),
-                        global_dir: format!("/tmp/harness-{index}/skills"),
+                        global_dir: temp
+                            .path()
+                            .join(format!("harness-{index}/skills"))
+                            .to_string_lossy()
+                            .into_owned(),
                         project_dir: None,
                         enabled: true,
                         shared_target_ids: vec![],
@@ -1278,10 +1284,7 @@ mod tests {
     fn failed_repository_acquire_keeps_the_url_editable() {
         let temp = tempdir().unwrap();
         let central = temp.path().join("central");
-        let bad_url = format!(
-            "file://{}",
-            temp.path().join("missing-repository").display()
-        );
+        let bad_url = crate::source::test_file_url(&temp.path().join("missing-repository"));
         let mut config = Config::default_config();
         config.skills.central_dir = central.to_string_lossy().into_owned();
         let mut app = App::new(config).unwrap();
