@@ -26,7 +26,22 @@ jobs:
     - name: Build
       run: cargo build --locked --verbose
     - name: Run tests
+      if: runner.os != 'Windows'
       run: cargo test --locked --verbose
+    - name: Run Windows tests
+      if: runner.os == 'Windows'
+      run: |
+        $log = Join-Path $env:RUNNER_TEMP 'rust-tests.log'
+        cargo test --locked --color never 2>&1 | Tee-Object -FilePath $log
+        $result = $LASTEXITCODE
+        if ($result -ne 0) {
+          $failures = Get-Content -Raw $log
+          $start = $failures.IndexOf('failures:')
+          if ($start -ge 0) { $failures = $failures.Substring($start) }
+          $failures = $failures.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+          Write-Output "::error title=Windows tests failed::$failures"
+          exit $result
+        }
     - name: Build and verify Windows ZIP
       if: runner.os == 'Windows'
       run: |
