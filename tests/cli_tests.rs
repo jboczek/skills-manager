@@ -1031,7 +1031,7 @@ fn skills_manager_list_includes_global_agents_skills_with_existing_config() {
     let columns = row.split_whitespace().collect::<Vec<_>>();
     assert_eq!(columns[0], "global-shared-skill");
     assert!(
-        columns[1].ends_with(".agents/skills/global-shared-skill"),
+        std::path::Path::new(columns[1]).ends_with(".agents/skills/global-shared-skill"),
         "{row}"
     );
     assert_eq!(&columns[2..], &["-", "✓", "✓", "global", "physical"]);
@@ -1226,7 +1226,11 @@ fn skills_manager_lists_project_local_exposure_but_refuses_to_remove_it() {
         .lines()
         .find(|line| line.contains("analystloop/adx-intake"))
         .expect("project-local row");
-    assert!(row.contains(".agents/skills/adx-intake"), "{row}");
+    let path = row.split_whitespace().nth(1).expect("skill path");
+    assert!(
+        std::path::Path::new(path).ends_with(".agents/skills/adx-intake"),
+        "{row}"
+    );
     assert_eq!(
         row.split_whitespace()
             .rev()
