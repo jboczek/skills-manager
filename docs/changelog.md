@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-15
+
+| Time | Change | Docs |
+|---|---|---|
+| 2026-12-15 | Added native Windows CI, isolated CLI config tests, and Windows x64 ZIP release packaging. | `../README.md`, `features/homebrew-distribution.md`, `features/configuration.md` |
+
 ## 2026-12-07
 
 | Time | Change | Docs |

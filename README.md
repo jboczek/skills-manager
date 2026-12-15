@@ -50,6 +50,12 @@ version is available, the header shows it; enter `/update` to install it and
 restart. To update from the shell, run `brew update` and
 `brew upgrade skills-manager`.
 
+### Windows (x64 ZIP)
+
+Download the Windows x64 ZIP from [GitHub Releases](https://github.com/jboczek/skills-manager/releases), extract it, and run `./skills-manager.exe` in PowerShell. Add the extracted directory to your user `PATH` to run `skills-manager` from other directories.
+
+Install Git for Windows and make it available on `PATH` for Git sources. Enable Windows Developer Mode or use a profile with symlink creation permission to link skills. To upgrade, quit Skills Manager and replace the executable with the one from the newer ZIP. Run `skills-manager config path` to locate your saved config.
+
 ### Build from source
 
 With Rust stable and Git installed:

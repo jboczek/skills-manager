@@ -22,6 +22,12 @@ The source release workflow builds `aarch64-apple-darwin` on `macos-15` and
 publisher validates the release tag, source commit, attestations, and hashes
 before opening the one-file formula PR.
 
+The same release includes a Windows x64 MSVC ZIP with the executable and
+documentation at its root. The draft verifies all archives against one
+`SHA256SUMS` before protected publication. The tap publisher accepts both
+macOS-only releases and combined releases. GitHub Actions also builds a Windows
+test ZIP on branch CI and can verify a published ZIP in Release smoke.
+
 ## Local release preparation
 
 Run `./scripts/local-release.sh` from a clean local `main` synchronized with

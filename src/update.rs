@@ -5,6 +5,9 @@ use std::process::Command;
 const FORMULA: &str = "skills-manager";
 
 pub fn check() -> Result<Option<String>> {
+    if cfg!(windows) {
+        return Ok(None);
+    }
     check_with(run_brew_output)
 }
 
@@ -35,6 +38,11 @@ fn run_brew_output(args: &[&str]) -> Result<String> {
 }
 
 pub fn install() -> Result<()> {
+    if cfg!(windows) {
+        bail!(
+            "Close Skills Manager, then extract the latest Windows ZIP from GitHub Releases and replace the executable."
+        );
+    }
     install_with(run_brew)
 }
 

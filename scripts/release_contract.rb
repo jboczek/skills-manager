@@ -15,7 +15,8 @@ module ReleaseContract
   def self.archive_names(version)
     return [] unless valid_version?(version)
 
-    ARCHIVE_TARGETS.map { |target| "skills-manager-v#{version}-#{target}.tar.gz" }
+    ARCHIVE_TARGETS.map { |target| "skills-manager-v#{version}-#{target}.tar.gz" } +
+      ["skills-manager-v#{version}-x86_64-pc-windows-msvc.zip"]
   end
 
   def self.valid_identity?(tag, cargo_version, source_commit, release_commit, containing_branches)

@@ -31,6 +31,7 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 0
 
       - name: Require the matching release tag ref
         env:
@@ -45,6 +46,11 @@ jobs:
             )
             abort "release workflow must run from refs/tags/#{tag} so attestations are tag-bound" unless valid
           '
+
+      - name: Validate release identity
+        env:
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: scripts/verify-release-identity.sh "$TAG"
 
   build:
     name: Build ${{ matrix.target }}
@@ -64,6 +70,8 @@ jobs:
           - runner: macos-15-intel
             target: x86_64-apple-darwin
             deployment_target: "15.0"
+          - runner: windows-2025
+            target: x86_64-pc-windows-msvc
     env:
       TAG: ${{ github.event.inputs.tag || github.ref_name }}
       MACOSX_DEPLOYMENT_TARGET: ${{ matrix.deployment_target }}
@@ -80,15 +88,21 @@ jobs:
           rustup default stable
           rustup target add "${{ matrix.target }}"
 
-      - name: Validate release identity
-        run: scripts/verify-release-identity.sh "$TAG"
-
-      - name: Build and validate archive
+      - name: Build and validate macOS archive
+        if: runner.os == 'macOS'
         run: scripts/build-release-archive.sh "$TAG" "${{ matrix.target }}" "$MACOSX_DEPLOYMENT_TARGET"
+
+      - name: Build and validate Windows archive
+        if: runner.os == 'Windows'
+        run: scripts/build-windows-archive.ps1 -Tag $env:TAG
 
       - name: Record archive path
         id: archive
-        run: echo "path=dist/skills-manager-$TAG-${{ matrix.target }}.tar.gz" >> "$GITHUB_OUTPUT"
+        shell: bash
+        run: |
+          extension=tar.gz
+          if [[ "$RUNNER_OS" == Windows ]]; then extension=zip; fi
+          echo "path=dist/skills-manager-$TAG-${{ matrix.target }}.$extension" >> "$GITHUB_OUTPUT"
 
       - name: Generate artifact attestation
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
@@ -118,7 +132,7 @@ jobs:
           ref: ${{ github.event.inputs.tag || github.ref_name }}
           fetch-depth: 0
 
-      - name: Download both native archives
+      - name: Download native archives
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: release-archive-*
@@ -135,7 +149,7 @@ jobs:
           scripts/verify-release-identity.sh "$TAG"
           (
             cd dist
-            shasum -a 256 *.tar.gz | sort > SHA256SUMS
+            shasum -a 256 *.tar.gz *.zip | sort > SHA256SUMS
           )
           scripts/verify-release-assets.sh "$TAG" dist
 

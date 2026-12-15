@@ -114,3 +114,6 @@ roots. There is no automatic migration, backup, or confirmation prompt; use
 `config show --user` to inspect saved TOML before an intentional reset.
 
 Existing configurations must be updated: rename `central_dir` to `import_dir`, `scan_parent_dirs` to `additional_scan_dirs`, agent `global_dir` to `agent_skills_dir`, and `shared_target_ids` to `shared_skills_dir_ids`. Rename the built-in shared target ID `agents` to `.agents`, including its table name `[shared_targets.".agents"]`.
+
+Use `SKILLS_MANAGER_CONFIG` to select a separate configuration file for a process.
+CLI integration tests set it to a disposable file on every platform.

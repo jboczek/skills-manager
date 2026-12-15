@@ -145,6 +145,11 @@ impl Config {
     }
 
     pub fn default_path() -> Option<PathBuf> {
+        if let Some(path) =
+            std::env::var_os("SKILLS_MANAGER_CONFIG").filter(|path| !path.is_empty())
+        {
+            return Some(PathBuf::from(path));
+        }
         ProjectDirs::from("dev", "github", "skills-manager")
             .map(|dirs| dirs.config_dir().join("config.toml"))
     }

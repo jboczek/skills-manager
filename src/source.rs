@@ -713,7 +713,13 @@ mod tests {
     }
 
     fn file_url(path: &Path) -> String {
-        format!("file://{}", path.display())
+        let path = path.to_string_lossy().replace('\\', "/");
+        let prefix = if path.starts_with('/') {
+            "file://"
+        } else {
+            "file:///"
+        };
+        format!("{prefix}{path}")
     }
 
     fn assert_no_temporary_clone(central: &Path) {

@@ -29,16 +29,18 @@ fn help_lists_the_v1_commands() {
 
 #[test]
 fn running_without_args_exits_successfully() {
-    let output = Command::new(assert_cmd::cargo::cargo_bin!("skills-manager"))
-        .output()
-        .expect("binary runs");
+    let home = TempDir::new().unwrap();
+    let output = config_bin_with_home(&home).output().expect("binary runs");
 
     assert!(output.status.success());
 }
 
 fn config_bin_with_home(home: &TempDir) -> Command {
     let mut cmd = Command::new(assert_cmd::cargo::cargo_bin!("skills-manager"));
+    cmd.current_dir(home.path());
     cmd.env("HOME", home.path());
+    cmd.env("USERPROFILE", home.path());
+    cmd.env("SKILLS_MANAGER_CONFIG", home.path().join("config.toml"));
     cmd.env("XDG_CONFIG_HOME", home.path().join(".config"));
     cmd
 }
@@ -95,6 +97,18 @@ fn config_bin_with_home_isolates_xdg_config_home() {
         .and_then(|(_, value)| value.map(PathBuf::from));
 
     assert_eq!(xdg_config_home.as_deref(), Some(expected.as_path()));
+}
+
+#[test]
+fn explicit_config_path_is_used_by_cli() {
+    let home = TempDir::new().unwrap();
+    let path = home.path().join("isolated-config.toml");
+    config_bin_with_home(&home)
+        .env("SKILLS_MANAGER_CONFIG", &path)
+        .args(["config", "path"])
+        .assert()
+        .success()
+        .stdout(format!("{}\n", path.display()));
 }
 
 fn config_path_for_home(home: &TempDir) -> PathBuf {
@@ -671,17 +685,15 @@ fn write_config(home: &TempDir, config: &skills_manager::config::Config) {
 #[test]
 fn import_repo_previews_without_mutating_in_non_interactive_mode() {
     let home = TempDir::new().unwrap();
-    let remote = home.path().join("remote-skills");
     let central = home.path().join("managed-sources");
-    fs::create_dir_all(&remote).unwrap();
 
     let mut config = skills_manager::config::Config::default_config();
     config.skills.central_dir = central.to_string_lossy().into_owned();
     write_config(&home, &config);
-    let remote_url = format!("file://{}", remote.display());
+    let remote_url = "https://example.com/org/remote-skills.git";
 
     let output = config_bin_with_home(&home)
-        .args(["import-repo", &remote_url])
+        .args(["import-repo", remote_url])
         .output()
         .expect("import-repo runs");
 
